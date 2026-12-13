@@ -3,7 +3,8 @@
   "appName": "Reiseführer Vietnam",
   "webDir": "web",
   "ios": {
-    "contentInset": "always"
+    "contentInset": "never",
+    "backgroundColor": "#FFFFFF"
   },
   "plugins": {
     "CapacitorHttp": {

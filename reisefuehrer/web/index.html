@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reiseführer Vietnam</title>
 <meta name="claude:search" content="iPhone-App Reiseführer Vietnam zum Hören: Themenkarten nach Kapiteln und Orten, Gehörtes und Wunsch-Karten im Gerät, Aufträge an den Vorleser und Kartenwünsche gehen über die Claude-VM und warten ohne Verbindung.">
 <script src="hoer-konfig.js"></script>
@@ -22,7 +22,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-header{background:var(--rot);color:#fff;padding:18px max(4vw,16px) 16px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+header{background:var(--rot);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) max(4vw,16px) 16px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 header h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
 header h1 small{display:block;font-size:15px;font-weight:500;opacity:.88;margin-top:4px;letter-spacing:0}
 .kopf-r{margin-left:auto;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
@@ -77,9 +77,9 @@ h2{margin:0;font-size:clamp(26px,3vw,36px);line-height:1.08}
 /* Detail */
 .schleier{position:fixed;inset:0;background:#0007;display:none;z-index:10}
 .schleier.auf{display:block}
-.detail{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);z-index:11;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:-8px 0 30px #0004}
-.detail.auf{transform:none}
-.detail .dkopf{padding:18px 20px 14px;color:#fff;position:relative}
+.detail{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);z-index:11;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+.detail.auf{transform:none;box-shadow:-8px 0 30px #0004}
+.detail .dkopf{padding:calc(18px + env(safe-area-inset-top,0px)) 20px 14px;color:#fff;position:relative}
 .detail .dkopf small{font-size:13px;font-weight:600;opacity:.9}
 .detail .dkopf h3{margin:4px 44px 0 0;font-size:26px;line-height:1.12}
 .detail .zu{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff30;color:#fff;font-size:22px}
@@ -93,7 +93,7 @@ h2{margin:0;font-size:clamp(26px,3vw,36px);line-height:1.08}
 .daktion .laengen button{color:var(--ink);border-color:var(--line)}.daktion .laengen button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 details.vorschau summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center}
 details.vorschau pre{white-space:pre-wrap;font-size:12.5px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;max-height:340px;overflow:auto}
-.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,40px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:20;transition:all .25s;max-width:92vw}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,40px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:20;transition:all .25s;max-width:92vw}
 .toast.auf{transform:translate(-50%,0);opacity:1}
 .manuell{position:fixed;inset:10vh 5vw auto;z-index:21;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;display:none;box-shadow:0 10px 40px #0005}
 .manuell.auf{display:block}.manuell textarea{width:100%;height:40vh;font:12.5px/1.4 monospace;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}

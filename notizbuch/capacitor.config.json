@@ -3,7 +3,8 @@
   "appName": "Vietnam-Notizbuch",
   "webDir": "web",
   "ios": {
-    "contentInset": "always"
+    "contentInset": "never",
+    "backgroundColor": "#FBF8F1"
   },
   "plugins": {
     "CapacitorHttp": {

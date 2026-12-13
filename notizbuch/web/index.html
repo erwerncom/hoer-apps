@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -16,15 +16,15 @@ html,body{height:100%}
 body{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;background:var(--sand);color:var(--tinte);display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 a{color:var(--gruen)}
-header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--sand);border-bottom:1px solid var(--rand)}
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:var(--sand);border-bottom:1px solid var(--rand)}
 header h1{font-size:17px;flex:1}
 .knopf{font-size:13px;padding:6px 10px;border-radius:10px;background:#efe8d8}
 .knopf.p{background:var(--gruen);color:#fff}
 #wache{font-size:12px;padding:5px 9px;border-radius:12px;background:#efe8d8;display:none}
 #wache.an{background:var(--gruen);color:#fff}
 main{flex:1;display:flex;min-height:0;position:relative}
-#wand{flex:1;overflow:auto;background:linear-gradient(var(--kork1),var(--kork2));padding:14px 54px 20px 14px;position:relative}
-#laschen{position:absolute;right:0;top:12px;bottom:12px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;z-index:5}
+#wand{flex:1;overflow:auto;background:linear-gradient(var(--kork1),var(--kork2));padding:14px 54px calc(20px + env(safe-area-inset-bottom,0px)) 14px;position:relative}
+#laschen{position:absolute;right:0;top:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));overflow-y:auto;display:flex;flex-direction:column;gap:6px;z-index:5}
 .lasche{writing-mode:vertical-rl;font-size:12px;font-weight:600;color:#fff;padding:12px 6px;border-radius:9px 0 0 9px;box-shadow:-2px 2px 4px rgba(0,0,0,.15);max-height:160px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lasche.an{padding-right:12px;box-shadow:-3px 3px 8px rgba(0,0,0,.3)}
 .lasche.neu{background:#8f8676}

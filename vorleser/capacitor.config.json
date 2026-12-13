@@ -3,7 +3,8 @@
   "appName": "Vorleser",
   "webDir": "web",
   "ios": {
-    "contentInset": "never"
+    "contentInset": "never",
+    "backgroundColor": "#EDF1F0"
   },
   "plugins": {
     "CapacitorHttp": {
