@@ -1,0 +1,13 @@
+{
+  "appId": "de.hoerapps.reisefuehrer",
+  "appName": "Reiseführer Vietnam",
+  "webDir": "web",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

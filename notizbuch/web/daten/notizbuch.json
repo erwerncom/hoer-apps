@@ -1,0 +1,140 @@
+{
+ "stand": 1796562713402,
+ "ideen": [
+  {
+   "id": "route-wetter",
+   "emoji": "🗺️",
+   "titel": "Route & Wetter · 15.12.–5.1.",
+   "reife": "recherchiert",
+   "reihenfolge": -1,
+   "primaer": true,
+   "erstellt": 1795769255918,
+   "von": "agent"
+  },
+  {
+   "id": "kreuzfahrt-swan",
+   "emoji": "⛴️",
+   "titel": "Kreuzfahrt Hermes Premium · 23.–25.12.",
+   "reife": "reif",
+   "reihenfolge": 0,
+   "erstellt": 1795461999999,
+   "von": "agent"
+  },
+  {
+   "id": "kreuzfahrt-hanoi",
+   "emoji": "🚢",
+   "titel": "Kreuzfahrt Hanoi",
+   "reife": "recherchiert",
+   "reihenfolge": 1,
+   "erstellt": 1795456920901,
+   "von": "agent"
+  },
+  {
+   "id": "silvester",
+   "emoji": "🎆",
+   "titel": "Silvester · Ninh Bình, Huế, Hạ Long oder Đà Nẵng",
+   "reife": "recherchiert",
+   "reihenfolge": 2,
+   "erstellt": 1795467100000,
+   "von": "agent"
+  },
+  {
+   "id": "berge",
+   "emoji": "⛰️",
+   "titel": "Berge im Dezember · Hà Giang, Sa Pa, Mai Châu oder Pù Luông?",
+   "reife": "recherchiert",
+   "reihenfolge": 3,
+   "erstellt": 1795520000000,
+   "von": "agent"
+  }
+ ],
+ "elemente": [
+  "kh-beispiele",
+  "kh-cta-oben",
+  "kh-cta-unten",
+  "kh-f1",
+  "kh-f2",
+  "kh-f4",
+  "kh-f5",
+  "kh-f6",
+  "kh-intro",
+  "kh-verf",
+  "si-f1",
+  "si-f2",
+  "si-f3",
+  "si-intro",
+  "si-programm",
+  "si-quellen",
+  "si-raus",
+  "si-teaser",
+  "si-ueberblick",
+  "si-varianten",
+  "sw-ablauf",
+  "sw-intro",
+  "sw-kosten",
+  "sw-quellen",
+  "sw-route",
+  "sw-schiff",
+  "sw-sehen",
+  "sw-wissen",
+  "be-intro",
+  "be-teaser",
+  "be-nachteile",
+  "be-wetter",
+  "be-vergleich",
+  "be-quellen",
+  "sw-worum",
+  "sw-wechsel",
+  "sw-kabine",
+  "sw-weihnachten",
+  "rw-karte"
+ ],
+ "reise": {
+  "orte": [
+   {
+    "ort": "Ho-Chi-Minh-Stadt (Saigon)",
+    "von": "2026-12-15",
+    "bis": "2026-12-17",
+    "herkunft": "nutzer"
+   },
+   {
+    "ort": "Phú Quốc",
+    "von": "2026-12-17",
+    "bis": "2026-12-20",
+    "herkunft": "nutzer"
+   },
+   {
+    "ort": "Hanoi",
+    "von": "2026-12-20",
+    "bis": "2026-12-23",
+    "herkunft": "nutzer"
+   },
+   {
+    "ort": "Hạ-Long- und Lan-Hạ-Bucht, Kreuzfahrt Hermes Premium",
+    "von": "2026-12-23",
+    "bis": "2026-12-25",
+    "herkunft": "kreuzfahrt-swan"
+   },
+   {
+    "ort": "Ninh Bình",
+    "von": "2026-12-26",
+    "bis": "2026-12-29",
+    "herkunft": "nutzer"
+   },
+   {
+    "ort": "Huế (Silvester)",
+    "von": "2026-12-29",
+    "bis": "2027-01-02",
+    "herkunft": "nutzer"
+   },
+   {
+    "ort": "Hội An (Abflug Đà Nẵng 5.1.)",
+    "von": "2027-01-02",
+    "bis": "2027-01-05",
+    "herkunft": "nutzer"
+   }
+  ],
+  "von": "2026-12-15",
+  "bis": "2027-01-05"
+ }
+}

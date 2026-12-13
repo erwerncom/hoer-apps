@@ -1,0 +1,654 @@
+{
+"stations": {
+"saigon": {
+"name": "Saigon",
+"voll": "Ho-Chi-Minh-Stadt (Saigon)",
+"lon": 106.701,
+"lat": 10.776,
+"region": "Süden"
+},
+"phuquoc": {
+"name": "Phú Quốc",
+"voll": "Insel Phú Quốc",
+"lon": 103.96,
+"lat": 10.217,
+"region": "Süden"
+},
+"hanoi": {
+"name": "Hanoi",
+"voll": "Hanoi",
+"lon": 105.852,
+"lat": 21.028,
+"region": "Norden"
+},
+"halong": {
+"name": "Hạ-Long-Bucht",
+"voll": "Hạ-Long- und Lan-Hạ-Bucht (Kreuzfahrt)",
+"lon": 107.08,
+"lat": 20.85,
+"region": "Norden"
+},
+"ninhbinh": {
+"name": "Ninh Bình",
+"voll": "Ninh Bình",
+"lon": 105.975,
+"lat": 20.25,
+"region": "Norden"
+},
+"hue": {
+"name": "Huế",
+"voll": "Huế",
+"lon": 107.59,
+"lat": 16.463,
+"region": "Mitte"
+},
+"hoian": {
+"name": "Hội An",
+"voll": "Hội An (Flughafen Đà Nẵng)",
+"lon": 108.335,
+"lat": 15.88,
+"region": "Mitte"
+}
+},
+"tage": [
+{
+"d": "2026-12-15",
+"st": "saigon",
+"prog": "Landung in Saigon um 13:05 (Qatar über Doha, gebucht)",
+"leg": null,
+"klima": {
+"max": 30.9,
+"min": 23.3,
+"regen": 37,
+"wind": 13.0,
+"n": 70
+},
+"nebelKlima": 26
+},
+{
+"d": "2026-12-16",
+"st": "saigon",
+"prog": "Saigon",
+"leg": null,
+"klima": {
+"max": 30.9,
+"min": 23.3,
+"regen": 33,
+"wind": 13.0,
+"n": 70
+},
+"nebelKlima": 26
+},
+{
+"d": "2026-12-17",
+"st": "phuquoc",
+"prog": "Flug Saigon → Phú Quốc (Annahme: VietJet 06:50, noch nicht gebucht)",
+"leg": 0,
+"klima": {
+"max": 29.7,
+"min": 24.0,
+"regen": 30,
+"wind": 20.0,
+"n": 70
+},
+"nebelKlima": 9
+},
+{
+"d": "2026-12-18",
+"st": "phuquoc",
+"prog": "Phú Quốc",
+"leg": null,
+"klima": {
+"max": 29.7,
+"min": 24.0,
+"regen": 26,
+"wind": 20.0,
+"n": 70
+},
+"nebelKlima": 7
+},
+{
+"d": "2026-12-19",
+"st": "phuquoc",
+"prog": "Phú Quốc",
+"leg": null,
+"klima": {
+"max": 29.6,
+"min": 23.9,
+"regen": 26,
+"wind": 20.0,
+"n": 70
+},
+"nebelKlima": 7
+},
+{
+"d": "2026-12-20",
+"st": "hanoi",
+"prog": "Flug Phú Quốc → Hanoi (Flugzeit offen, noch nicht gebucht)",
+"leg": 1,
+"klima": {
+"max": 21.3,
+"min": 14.0,
+"regen": 21,
+"wind": 14.0,
+"n": 70
+},
+"nebelKlima": 21
+},
+{
+"d": "2026-12-21",
+"st": "hanoi",
+"prog": "Hanoi",
+"leg": null,
+"klima": {
+"max": 21.6,
+"min": 14.3,
+"regen": 26,
+"wind": 14.0,
+"n": 70
+},
+"nebelKlima": 23
+},
+{
+"d": "2026-12-22",
+"st": "hanoi",
+"prog": "Hanoi",
+"leg": null,
+"klima": {
+"max": 22.0,
+"min": 14.5,
+"regen": 27,
+"wind": 14.0,
+"n": 70
+},
+"nebelKlima": 24
+},
+{
+"d": "2026-12-23",
+"st": "halong",
+"prog": "Kreuzfahrt Hermes Premium: Abholung in Hanoi, Sửng-Sốt- und Luồn-Höhle",
+"leg": 2,
+"klima": {
+"max": 20.8,
+"min": 16.6,
+"regen": 10,
+"wind": 18.0,
+"n": 70
+},
+"nebelKlima": 1
+},
+{
+"d": "2026-12-24",
+"st": "halong",
+"prog": "Heiligabend an Bord: Lan-Hạ-Bucht, Kajak, Gala-Dinner",
+"leg": null,
+"klima": {
+"max": 20.7,
+"min": 16.6,
+"regen": 13,
+"wind": 18.0,
+"n": 70
+},
+"nebelKlima": 1
+},
+{
+"d": "2026-12-25",
+"st": "halong",
+"prog": "Ti Tốp am Morgen, nachmittags zurück in Hanoi",
+"leg": 3,
+"klima": {
+"max": 20.5,
+"min": 16.4,
+"regen": 14,
+"wind": 18.0,
+"n": 70
+},
+"nebelKlima": 3
+},
+{
+"d": "2026-12-26",
+"st": "ninhbinh",
+"prog": "Hanoi → Ninh Bình (rund 2 h)",
+"leg": 4,
+"klima": {
+"max": 21.9,
+"min": 15.0,
+"regen": 33,
+"wind": 15.0,
+"n": 70
+},
+"nebelKlima": 26
+},
+{
+"d": "2026-12-27",
+"st": "ninhbinh",
+"prog": "Ninh Bình",
+"leg": null,
+"klima": {
+"max": 21.6,
+"min": 14.8,
+"regen": 34,
+"wind": 15.0,
+"n": 70
+},
+"nebelKlima": 26
+},
+{
+"d": "2026-12-28",
+"st": "ninhbinh",
+"prog": "Ninh Bình",
+"leg": null,
+"klima": {
+"max": 21.2,
+"min": 14.5,
+"regen": 33,
+"wind": 15.0,
+"n": 70
+},
+"nebelKlima": 23
+},
+{
+"d": "2026-12-29",
+"st": "hue",
+"prog": "Zug Ninh Bình → Huế (rund 10–11 h)",
+"leg": 5,
+"klima": {
+"max": 23.1,
+"min": 19.0,
+"regen": 86,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 40
+},
+{
+"d": "2026-12-30",
+"st": "hue",
+"prog": "Huế",
+"leg": null,
+"klima": {
+"max": 23.1,
+"min": 19.0,
+"regen": 86,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 36
+},
+{
+"d": "2026-12-31",
+"st": "hue",
+"prog": "Silvester in Huế: Countdown mit Feuerwerk",
+"leg": null,
+"klima": {
+"max": 23.2,
+"min": 19.0,
+"regen": 86,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 33
+},
+{
+"d": "2027-01-01",
+"st": "hue",
+"prog": "Huế, Neujahr",
+"leg": null,
+"klima": {
+"max": 23.3,
+"min": 18.9,
+"regen": 86,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 31
+},
+{
+"d": "2027-01-02",
+"st": "hoian",
+"prog": "Huế → Hội An (rund 3 h über Đà Nẵng)",
+"leg": 6,
+"klima": {
+"max": 24.0,
+"min": 20.5,
+"regen": 93,
+"wind": 19.0,
+"n": 70
+},
+"nebelKlima": 9
+},
+{
+"d": "2027-01-03",
+"st": "hoian",
+"prog": "Hội An",
+"leg": null,
+"klima": {
+"max": 24.1,
+"min": 20.4,
+"regen": 89,
+"wind": 18.0,
+"n": 70
+},
+"nebelKlima": 9
+},
+{
+"d": "2027-01-04",
+"st": "hoian",
+"prog": "Hội An",
+"leg": null,
+"klima": {
+"max": 24.2,
+"min": 20.4,
+"regen": 86,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 14
+},
+{
+"d": "2027-01-05",
+"st": "hoian",
+"prog": "Hội An, Flug Đà Nẵng 15:25 → Hanoi → Zürich",
+"leg": 7,
+"klima": {
+"max": 24.3,
+"min": 20.5,
+"regen": 87,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 19
+}
+],
+"legs": [
+{
+"art": "flug",
+"von": "saigon",
+"nach": "phuquoc",
+"pts": [
+[
+106.701,
+10.776
+],
+[
+103.96,
+10.217
+]
+]
+},
+{
+"art": "flug",
+"von": "phuquoc",
+"nach": "hanoi",
+"pts": [
+[
+103.96,
+10.217
+],
+[
+105.852,
+21.028
+]
+]
+},
+{
+"art": "strasse",
+"von": "hanoi",
+"nach": "halong",
+"pts": [
+[
+105.852,
+21.028
+],
+[
+106.33,
+20.94
+],
+[
+106.68,
+20.87
+],
+[
+107.0,
+20.93
+],
+[
+107.08,
+20.85
+]
+]
+},
+{
+"art": "strasse",
+"von": "halong",
+"nach": "hanoi",
+"pts": [
+[
+107.08,
+20.85
+],
+[
+107.0,
+20.93
+],
+[
+106.68,
+20.87
+],
+[
+106.33,
+20.94
+],
+[
+105.852,
+21.028
+]
+]
+},
+{
+"art": "strasse",
+"von": "hanoi",
+"nach": "ninhbinh",
+"pts": [
+[
+105.852,
+21.028
+],
+[
+105.92,
+20.54
+],
+[
+105.975,
+20.25
+]
+]
+},
+{
+"art": "zug",
+"von": "ninhbinh",
+"nach": "hue",
+"pts": [
+[
+105.975,
+20.25
+],
+[
+105.78,
+19.81
+],
+[
+105.68,
+18.68
+],
+[
+106.1,
+18.0
+],
+[
+106.6,
+17.47
+],
+[
+107.1,
+16.82
+],
+[
+107.59,
+16.463
+]
+]
+},
+{
+"art": "strasse",
+"von": "hue",
+"nach": "hoian",
+"pts": [
+[
+107.59,
+16.463
+],
+[
+108.12,
+16.2
+],
+[
+108.2,
+16.06
+],
+[
+108.335,
+15.88
+]
+]
+},
+{
+"art": "flug",
+"von": "hoian",
+"nach": "hanoi",
+"pts": [
+[
+108.199,
+16.044
+],
+[
+105.852,
+21.028
+]
+],
+"heim": true
+}
+],
+"klimaQuelle": "ERA5 über Open-Meteo, 2016–2025, je Tag ±3 Tage",
+"nebelQuelle": "geschätzt aus ERA5 2016–2025: Morgen (0–10 Uhr) mit mindestens 2 Stunden Luftfeuchte ≥ 97 % bei Wind unter 10 km/h, je Tag ±3 Tage",
+"accuweather": {
+"saigon": "https://www.accuweather.com/en/vn/ho-chi-minh-city/353981/",
+"phuquoc": "https://www.accuweather.com/en/vn/phu-quoc/354237/",
+"hanoi": "https://www.accuweather.com/en/vn/hanoi/353412/",
+"halong": "https://www.accuweather.com/en/vn/ha-long/1-355736_1_al/",
+"ninhbinh": "https://www.accuweather.com/en/vn/ninh-binh/2-355447_1_al/",
+"hue": "https://www.accuweather.com/en/vn/hue/2-356204_1_al/",
+"hoian": "https://www.accuweather.com/en/vn/hoi-an/355711/"
+},
+"extra": [
+{
+"d": "2026-12-17",
+"st": "saigon",
+"prog": "Grauer Folgetag: falls wir einen Tag länger in Saigon bleiben (nicht im Plan)",
+"leg": null,
+"klima": {
+"max": 31.0,
+"min": 23.2,
+"regen": 29,
+"wind": 13.0,
+"n": 70
+},
+"nebelKlima": 23
+},
+{
+"d": "2026-12-20",
+"st": "phuquoc",
+"prog": "Grauer Folgetag: falls wir einen Tag länger in Phú Quốc bleiben (nicht im Plan)",
+"leg": null,
+"klima": {
+"max": 29.3,
+"min": 23.8,
+"regen": 21,
+"wind": 20.0,
+"n": 70
+},
+"nebelKlima": 10
+},
+{
+"d": "2026-12-23",
+"st": "hanoi",
+"prog": "Grauer Folgetag: falls wir einen Tag länger in Hanoi bleiben (nicht im Plan)",
+"leg": null,
+"klima": {
+"max": 22.3,
+"min": 14.6,
+"regen": 30,
+"wind": 14.0,
+"n": 70
+},
+"nebelKlima": 26
+},
+{
+"d": "2026-12-26",
+"st": "halong",
+"prog": "Grauer Folgetag: falls wir einen Tag länger in Hạ-Long-Bucht bleiben (nicht im Plan)",
+"leg": null,
+"klima": {
+"max": 20.4,
+"min": 16.4,
+"regen": 14,
+"wind": 18.0,
+"n": 70
+},
+"nebelKlima": 3
+},
+{
+"d": "2026-12-29",
+"st": "ninhbinh",
+"prog": "Grauer Folgetag: falls wir einen Tag länger in Ninh Bình bleiben (nicht im Plan)",
+"leg": null,
+"klima": {
+"max": 20.8,
+"min": 14.3,
+"regen": 36,
+"wind": 15.0,
+"n": 70
+},
+"nebelKlima": 21
+},
+{
+"d": "2027-01-02",
+"st": "hue",
+"prog": "Grauer Folgetag: falls wir einen Tag länger in Huế bleiben (nicht im Plan)",
+"leg": null,
+"klima": {
+"max": 23.4,
+"min": 19.0,
+"regen": 83,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 29
+},
+{
+"d": "2027-01-06",
+"st": "hoian",
+"prog": "Grauer Folgetag: falls wir einen Tag länger in Hội An bleiben (nicht im Plan)",
+"leg": null,
+"klima": {
+"max": 24.4,
+"min": 20.4,
+"regen": 84,
+"wind": 17.0,
+"n": 70
+},
+"nebelKlima": 23
+}
+],
+"extraHinweis": "Je Station der Tag nach dem letzten Reisetag dort; Klima wie bei den Reisetagen (ERA5 über Open-Meteo, je Tag ±3 Tage; Dezember 2016–2025, Januar 2017–2026)"
+}

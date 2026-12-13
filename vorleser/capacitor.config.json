@@ -1,0 +1,13 @@
+{
+  "appId": "de.hoerapps.vorleser",
+  "appName": "Vorleser",
+  "webDir": "web",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

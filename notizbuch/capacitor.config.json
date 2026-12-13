@@ -1,0 +1,13 @@
+{
+  "appId": "de.hoerapps.notizbuch",
+  "appName": "Vietnam-Notizbuch",
+  "webDir": "web",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

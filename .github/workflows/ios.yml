@@ -1,0 +1,79 @@
+# Baut Vorleser, Reiseführer und Notizbuch für den iPhone-Simulator und macht je App ein Startbild-Foto.
+# Hochladen zu TestFlight kommt erst nach Apples Freischaltung dazu (Tutor-Schritt D1).
+name: iPhone-Apps (Simulator)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [vorleser, reisefuehrer, notizbuch]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: Abhängigkeiten
+        working-directory: ${{ matrix.app }}
+        run: npm ci --no-audit --no-fund
+
+      - name: iOS-Projekt anlegen
+        working-directory: ${{ matrix.app }}
+        run: npx cap add ios
+
+      - name: Symbol und Startbild einsetzen
+        run: python3 werkzeug/symbole-einbauen.py ${{ matrix.app }}
+
+      - name: Ton im Hintergrund erlauben
+        if: matrix.app != 'notizbuch'
+        working-directory: ${{ matrix.app }}
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" ios/App/App/Info.plist
+
+      - name: Für den Simulator bauen
+        working-directory: ${{ matrix.app }}/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tee ../../../bau-${{ matrix.app }}.log | tail -n 40
+
+      - name: Im Simulator starten und fotografieren
+        working-directory: ${{ matrix.app }}/ios/App
+        run: |
+          GERAET=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(l[-1])")
+          xcrun simctl boot "$GERAET"
+          xcrun simctl bootstatus "$GERAET" -b
+          APP=$(find build/Build/Products -name "App.app" -maxdepth 3 | head -1)
+          xcrun simctl install "$GERAET" "$APP"
+          ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          mkdir -p ../../../bilder
+          xcrun simctl launch "$GERAET" "$ID"
+          sleep 1; xcrun simctl io "$GERAET" screenshot ../../../bilder/${{ matrix.app }}-1-start.png
+          sleep 12; xcrun simctl io "$GERAET" screenshot ../../../bilder/${{ matrix.app }}-2-geladen.png
+
+      - name: Ergebnis ablegen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ergebnis-${{ matrix.app }}
+          path: |
+            bilder/
+            bau-${{ matrix.app }}.log
+          if-no-files-found: ignore

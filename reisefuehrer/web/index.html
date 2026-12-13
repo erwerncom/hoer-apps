@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reiseführer Vietnam</title>
+<meta name="claude:search" content="iPhone-App Reiseführer Vietnam zum Hören: Themenkarten nach Kapiteln und Orten, Gehörtes und Wunsch-Karten im Gerät, Aufträge an den Vorleser und Kartenwünsche gehen über die Claude-VM und warten ohne Verbindung.">
+<script src="hoer-konfig.js"></script>
+<script src="hoer-kern.js"></script>
+<style>.card .fuss .knopf{min-height:44px}#toast{max-width:min(92vw,520px);width:max-content}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: freundlicher, gut gesetzter Reiseführer – Neugier wecken, schnell zum Kopieren führen.
+   IDEA: ein gedruckter Reiseführer mit farbigen Kapitelreitern; die Regionen schlägt man als Faltkarte auf.
+   PICTURE: die Themenkarten selbst und die Landkarte Vietnams mit den Orten der Reise.
+   COLOUR and TYPE: Lackrot als Leitfarbe, Jade als Gegenfarbe, Kapitel in eigenen Erdfarben; Be Vietnam Pro (vietnamesische Schrift).
+   LAYOUT: rotes Kopfband, links Kapitelreiter, rechts Raster; unter 760px Reiter als Leiste und Karte über der Liste. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121718);--paper:light-dark(#f6f4ef,#1a2123);--card:light-dark(#ffffff,#1f2729);--ink:light-dark(#1d2528,#e9ecea);--mute:light-dark(#566166,#a6b0b2);--line:light-dark(#e4e0d6,#2c3639);--rot:#b8322a;--rotd:#8f241e;--jade:#2f6f73;--gold:#d9a441;--land:light-dark(#dbe8e0,#25332f);--landr:light-dark(#86a796,#4d6b5f);--meer:light-dark(#eef4f6,#162022)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:var(--rot);color:#fff;padding:18px max(4vw,16px) 16px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+header h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
+header h1 small{display:block;font-size:15px;font-weight:500;opacity:.88;margin-top:4px;letter-spacing:0}
+.kopf-r{margin-left:auto;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.prog{font-size:14px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.prog .bar{width:120px;height:8px;border-radius:4px;background:#ffffff40;overflow:hidden}.prog .bar i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+.laengen{display:flex;align-items:center;gap:6px;font-size:14px}
+.laengen button{min-width:44px;min-height:36px;border-radius:8px;border:1px solid #ffffff70;background:transparent;color:#fff;font-weight:600}
+.laengen button[aria-pressed=true]{background:#fff;color:var(--rot);border-color:#fff}
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 90px)}
+nav.reiter{background:var(--paper);border-right:1px solid var(--line);padding:14px 0}
+.reiter button{display:flex;width:100%;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:10px 18px;font-size:15px;min-height:44px;border-left:4px solid transparent}
+.reiter button .dot{width:10px;height:10px;border-radius:3px;flex:none}
+.reiter button .n{margin-left:auto;font-size:13px;color:var(--mute)}
+.reiter button[aria-current=true]{background:var(--card);border-left-color:var(--rot);font-weight:700}
+.reiter hr{border:0;border-top:1px solid var(--line);margin:10px 18px}
+main{padding:20px clamp(16px,2.6vw,32px) 48px}
+.wunsch{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--paper);margin-bottom:20px}
+.wunsch label{font-weight:700;font-size:15px}.wunsch label span{font-weight:400;color:var(--mute)}
+.wunsch .zeile{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.wunsch textarea{flex:1 1 320px;font:16px/1.4 inherit;font-family:inherit;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card);color:var(--ink);resize:vertical;min-height:46px}
+.knopf{border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:600;padding:10px 16px;min-height:46px}
+.knopf.rot{background:var(--rot);color:#fff}.knopf.leise{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.knopf:disabled{opacity:.55;cursor:default}
+a.knopf{display:inline-flex;align-items:center;text-decoration:none}
+.card .fuss .knopf.leise{margin-left:0;padding:6px 10px}
+.status{font-size:14px;margin:8px 0 0;color:var(--mute)}.status.fehler{color:var(--rot)}
+h2{margin:0;font-size:clamp(26px,3vw,36px);line-height:1.08}
+.lead{margin:6px 0 18px;color:var(--mute);max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px #0000001f}
+.card .band{height:56px;position:relative;display:flex;align-items:flex-end;padding:0 12px 7px;color:#fff;font-size:12px;font-weight:600;letter-spacing:.02em}
+.card .band .ok{position:absolute;right:10px;top:8px;background:#ffffffe0;color:var(--jade);border-radius:20px;padding:2px 8px;font-size:12px}
+.card b{display:block;font-size:16px;line-height:1.25;margin:10px 12px 4px}
+.card p{margin:0 12px 10px;font-size:14px;color:var(--mute);flex:1}
+.card .fuss{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.card .fuss .knopf{margin-left:auto;min-height:36px;padding:6px 12px;font-size:14px}
+.karte-wrap{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:24px;align-items:start}
+.vkarte{background:var(--meer);border-radius:14px;border:1px solid var(--line);position:sticky;top:12px}
+.vkarte svg{display:block;width:100%;height:auto}
+.vkarte .ort{cursor:pointer}.vkarte .ort text{font-size:12.5px;fill:var(--ink);paint-order:stroke;stroke:var(--meer);stroke-width:3px;font-weight:600}
+.vkarte .ort.an text{fill:var(--rot)}
+.legende{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 12px 12px;font-size:12.5px;color:var(--mute)}
+.legende i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.ortliste{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.ortliste button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 12px;font-size:14px;min-height:36px}
+.ortliste button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ortliste button.fest{border-color:var(--rot)}
+.reisezeile{display:inline-block;background:var(--rot);color:#fff;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600;margin-left:8px;vertical-align:4px}
+.reisezeile.k{background:transparent;color:var(--rot);border:1px dashed var(--rot)}
+.leer{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);text-align:center}
+/* Detail */
+.schleier{position:fixed;inset:0;background:#0007;display:none;z-index:10}
+.schleier.auf{display:block}
+.detail{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);z-index:11;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:-8px 0 30px #0004}
+.detail.auf{transform:none}
+.detail .dkopf{padding:18px 20px 14px;color:#fff;position:relative}
+.detail .dkopf small{font-size:13px;font-weight:600;opacity:.9}
+.detail .dkopf h3{margin:4px 44px 0 0;font-size:26px;line-height:1.12}
+.detail .zu{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff30;color:#fff;font-size:22px}
+.detail .dinhalt{overflow:auto;padding:16px 20px 24px;flex:1}
+.detail .einstieg{font-size:16px}
+.detail .faden{border-left:4px solid var(--jade);padding:4px 12px;color:var(--mute);margin:14px 0}
+.ziele{list-style:none;padding:0;margin:0 0 16px}
+.ziele li{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.ziele li span{display:block;font-size:12.5px;color:var(--jade);font-weight:600}
+.daktion{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--line);background:var(--paper)}
+.daktion .laengen button{color:var(--ink);border-color:var(--line)}.daktion .laengen button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+details.vorschau summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center}
+details.vorschau pre{white-space:pre-wrap;font-size:12.5px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;max-height:340px;overflow:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,40px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:20;transition:all .25s;max-width:92vw}
+.toast.auf{transform:translate(-50%,0);opacity:1}
+.manuell{position:fixed;inset:10vh 5vw auto;z-index:21;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;display:none;box-shadow:0 10px 40px #0005}
+.manuell.auf{display:block}.manuell textarea{width:100%;height:40vh;font:12.5px/1.4 monospace;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
+.fussnote{margin-top:28px;font-size:13px;color:var(--mute)}
+@media(max-width:760px){
+  .wrap{grid-template-columns:1fr}
+  nav.reiter{display:flex;overflow-x:auto;padding:6px 8px;border-right:0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .reiter button{width:auto;flex:none;border-left:0;border-bottom:3px solid transparent;padding:8px 12px;white-space:nowrap}
+  .reiter button[aria-current=true]{border-bottom-color:var(--rot)}
+  .reiter button .n{margin-left:4px}.reiter hr{display:none}
+  .karte-wrap{grid-template-columns:1fr}.vkarte{position:static;max-width:340px;margin:0 auto}
+  .kopf-r{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vietnam<small>Reiseführer zum Hören · Themen für den Vorleser</small></h1>
+  <div class="kopf-r">
+    <div class="prog" id="prog" aria-live="polite"><span id="progText">0 von 0 gehört</span><span class="bar"><i id="progBar"></i></span></div>
+    <div class="laengen" role="group" aria-label="Länge des Strangs"><span>Länge</span><span id="laengenKopf"></span></div>
+  </div>
+</header>
+<div class="wrap">
+  <nav class="reiter" id="reiter" aria-label="Kapitel"></nav>
+  <main id="main">
+    <section class="wunsch" aria-labelledby="wLbl">
+      <label id="wLbl" for="wText">✎ Thema auf Wunsch <span>– eine Frage, ein Ort oder ein Stichwort zu Vietnam</span></label>
+      <div class="zeile">
+        <textarea id="wText" rows="1" maxlength="600" placeholder="z. B. „Warum essen Vietnamesen Phở zum Frühstück?“ oder „Die Ho-Chi-Minh-Stadt-Metro“"></textarea>
+        <button class="knopf" id="wLos">Karte schreiben lassen</button>
+      </div>
+      <p class="status" id="wStatus" role="status"></p>
+    </section>
+    <div id="ansicht"></div>
+    <p class="fussnote">„🖥️ An Vorleser“ schickt den Strang an den Vorleser auf der Claude-VM: Sie schreibt, bebildert und vertont ihn, danach lädt der Vorleser am iPhone ihn von selbst. Ohne Verbindung wartet der Auftrag im Gerät und geht los, sobald die VM erreichbar ist. „📋“ kopiert den Strang wie bisher. Gehörtes und Wunsch-Karten gleicht die VM mit dem Reiseführer im Browser ab, ohne etwas zu überschreiben.</p>
+  </main>
+</div>
+<div class="schleier" id="schleier"></div>
+<aside class="detail" id="detail" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="dTitel"></aside>
+<div class="toast" id="toast" role="status"></div>
+<div class="manuell" id="manuell" role="dialog" aria-label="Strang manuell kopieren">
+  <p style="margin:0 0 8px">Das automatische Kopieren wurde abgelehnt. Text markieren und mit ⌘C bzw. Strg+C kopieren:</p>
+  <textarea id="manuellText" readonly></textarea>
+  <div style="text-align:right;margin-top:8px"><button class="knopf" id="manuellZu">Schließen</button></div>
+</div>
+<script src="format.js"></script>
+<script src="katalog.js"></script>
+<script>
+{
+  const K = window.VN_KATALOG, F = window.ErzFormat;
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const LAENGEN = [5, 10, 20, 30];
+  const KAP = Object.fromEntries(K.kapitel.map((k) => [k.id, k]));
+  const ORT = Object.fromEntries(K.orte.map((o) => [o.id, o]));
+  const REGFARBE = { "Norden": "#2f6f73", "Zentralvietnam": "#a0522d", "Süden": "#6b8e23" };
+  // Zustand: gehört (id → Zeit), Länge, Wunsch-Themen; Speicher der App (privat je Nutzer), sonst nur für diesen Besuch
+  const S = { gehoert: {}, laenge: 10, wuensche: [], ansicht: "auftakt", ort: "hanoi", offen: null, dLaenge: null };
+  let db = null, uid = null, sample = null, speicherHinweis = "";
+
+  const alleThemen = () => K.themen.concat(S.wuensche);
+  const themaVon = (id) => alleThemen().find((t) => t.id === id);
+  const farbe = (t) => t.kap ? (KAP[t.kap] || {}).farbe || "#5c6b70" : REGFARBE[(ORT[t.ort] || {}).region] || "#2f6f73";
+  const etikett = (t) => (t.wunsch ? "Auf Wunsch · " : "") + (t.kap ? (KAP[t.kap] || {}).name || "" : (ORT[t.ort] || {}).name || "");
+
+  /* ---------- Strang bauen (Format ERZÄHLER-STRANG 1, format.js aus dem Wissensnetz) ---------- */
+  function strangVon(t, laenge) {
+    const vorwissen = alleThemen().filter((x) => x.id !== t.id && S.gehoert[x.id]).map((x) => x.t);
+    const strang = {
+      id: t.id + "-" + laenge, titel: t.t, einstieg: t.e, niveau: t.n || 4, laenge, faden: t.f, vorwissen,
+      kernpunkte: t.z.map((z, i) => ({ id: t.id + "-K" + (i + 1), text: z[2], ziele: [t.id + "-" + (i + 1)] })),
+      ziele: t.z.map((z, i) => ({ id: t.id + "-" + (i + 1), agent: z[0], text: z[1] }))
+    };
+    F.strangPlanen(strang);
+    return F.strangText(strang, K.agenten);
+  }
+
+  /* ---------- Speicher ---------- */
+  const lokal = { lesen() { try { return JSON.parse(localStorage.getItem("vn-reisefuehrer") || "null"); } catch (e) { return null; } },
+                  schreiben() { try { localStorage.setItem("vn-reisefuehrer", JSON.stringify({ gehoert: S.gehoert, laenge: S.laenge })); } catch (e) {} } };
+  let schreibt = Promise.resolve();
+  function speichereStand() {
+    lokal.schreiben();
+    if (!db || !uid) return;
+    const daten = { gehoert: Object.assign({}, S.gehoert), laenge: S.laenge, stand: Date.now(), aenderungen: RA.merke() };
+    schreibt = schreibt.then(() => db.doc("data/users/" + uid + "/stand").set(daten)).catch((e) => zeigeToast("Speichern fehlgeschlagen: " + (e && e.message || e)));
+  }
+
+  /* ---------- Zeichnen ---------- */
+  function zeichneKopf() {
+    const n = alleThemen().length, g = alleThemen().filter((t) => S.gehoert[t.id]).length;
+    $("#progText").textContent = g + " von " + n + " gehört";
+    $("#progBar").style.width = (n ? Math.round(g / n * 100) : 0) + "%";
+    $("#laengenKopf").innerHTML = LAENGEN.map((l) => `<button data-l="${l}" aria-pressed="${S.laenge === l}" title="${l} Minuten">${l}</button>`).join("");
+  }
+  function zeichneReiter() {
+    const anz = (f) => alleThemen().filter(f).length;
+    const b = (id, name, fb, n) => `<button data-v="${id}" aria-current="${S.ansicht === id}"><span class="dot" style="background:${fb}"></span>${esc(name)}<span class="n">${n}</span></button>`;
+    $("#reiter").innerHTML = K.kapitel.map((k) => b(k.id, k.name, k.farbe, anz((t) => t.kap === k.id))).join("") + "<hr>" +
+      b("karte", "Regionen & Orte", "#2f6f73", anz((t) => !!t.ort)) +
+      (S.wuensche.length ? b("wunsch", "Auf Wunsch", "#d9a441", S.wuensche.length) : "") +
+      b("offen", "Noch nicht gehört", "#566166", anz((t) => !S.gehoert[t.id]));
+  }
+  function karteHTML(t) {
+    const g = S.gehoert[t.id];
+    return `<article class="card" data-id="${esc(t.id)}" tabindex="0" aria-label="${esc(t.t)}">
+      <div class="band" style="background:${farbe(t)}">${esc(etikett(t))}${g ? '<span class="ok">✓ gehört</span>' : ""}</div>
+      <b>${esc(t.t)}</b><p>${esc(t.s)}</p>
+      <div class="fuss">${S.laenge} Min. · ${esc((K.agenten[t.z[0][0]] || {}).name || "").split(",")[0]}<a class="knopf rot" data-chat="${esc(t.id)}" href="https://claude.ai/new" target="_blank" rel="noopener" title="Schickt den Strang an den Vorleser auf der Claude-VM; ohne Verbindung wartet er im Gerät">🖥️ An Vorleser</a><button class="knopf leise" data-kop="${esc(t.id)}" title="Strang kopieren (alter Weg)" aria-label="Strang kopieren">📋</button></div></article>`;
+  }
+  const raster = (liste, leer) => liste.length ? `<div class="grid">${liste.map(karteHTML).join("")}</div>` : `<div class="leer">${leer}</div>`;
+
+  function zeichneAnsicht() {
+    const el = $("#ansicht"), v = S.ansicht;
+    if (KAP[v]) { const k = KAP[v]; el.innerHTML = `<h2>${esc(k.name)}</h2><p class="lead">${esc(k.lead)}</p>` + raster(alleThemen().filter((t) => t.kap === v), "Noch keine Themen."); return; }
+    if (v === "wunsch") { el.innerHTML = `<h2>Auf Wunsch</h2><p class="lead">Karten, die die App aus deinen Wünschen geschrieben hat.</p>` + raster(S.wuensche, "Noch keine Wunsch-Karten."); return; }
+    if (v === "offen") { el.innerHTML = `<h2>Noch nicht gehört</h2><p class="lead">Alle Themen, die du noch nicht kopiert hast – in Reiseführer-Reihenfolge.</p>` + raster(alleThemen().filter((t) => !S.gehoert[t.id]), "Alles gehört. Respekt!"); return; }
+    // Karte
+    const o = ORT[S.ort] || K.orte[0];
+    const regionen = ["Norden", "Zentralvietnam", "Süden"];
+    el.innerHTML = `<h2>Regionen & Orte</h2><p class="lead">Rot umrandet: Orte deiner Reise (fest gebucht), gestrichelt: Orte, die im Vietnam-Notizbuch in Frage kommen.</p>
+      <div class="karte-wrap"><div class="vkarte">${kartenSVG()}<div class="legende"><span><i style="background:var(--rot)"></i>gebucht</span><span><i style="border:2px dashed var(--rot)"></i>in Frage</span><span><i style="background:#2f6f73"></i>weitere Orte</span></div></div>
+      <div><div class="ortliste" role="group" aria-label="Orte">${regionen.map((r) => K.orte.filter((x) => x.region === r).map((x) => `<button data-ort="${x.id}" aria-pressed="${x.id === o.id}" class="${x.reise === "fest" ? "fest" : ""}">${esc(x.name)}</button>`).join("")).join("")}</div>
+      <h2 style="font-size:28px">${esc(o.name)}${o.reise ? `<span class="reisezeile ${o.reise === "fest" ? "" : "k"}">${esc(o.notiz || "")}</span>` : ""}</h2>
+      <p class="lead">${esc(o.region)} · ${esc(o.lead)}</p>${raster(alleThemen().filter((t) => t.ort === o.id), "Zu diesem Ort gibt es noch keine Themen – schreib oben einen Wunsch.")}</div></div>`;
+  }
+  // Umriss Vietnams (vereinfacht) aus Länge/Breite
+  const UMRISS = [[102.15,22.4],[102.5,22.75],[103.3,22.8],[104,22.7],[104.8,22.8],[105.3,23.3],[105.9,23],[106.7,22.8],[106.6,22.3],[107.4,21.8],[108,21.5],[107.4,21],[106.8,20.7],[106.5,20.2],[106,19.9],[105.8,19.3],[105.7,18.8],[106.4,18.1],[106.6,17.5],[107.1,16.9],[108.2,16.1],[108.7,15.4],[109,14.5],[109.3,13.4],[109.2,12.3],[109.1,11.6],[108.7,11.1],[107.8,10.6],[107,10.4],[106.7,9.8],[106.2,9.4],[105.4,8.7],[104.8,8.6],[104.9,9.4],[104.8,10.2],[104.5,10.4],[105.1,10.9],[105.8,11],[106.2,11.6],[106.4,12],[107.5,12.3],[107.6,13],[107.5,14.3],[107.6,14.7],[107.3,15.5],[107,16],[106.6,16.5],[106.2,17.2],[105.6,18],[105,18.6],[104,19.3],[104.5,19.7],[104,20],[103.2,20.6],[102.9,21],[102.6,21.7]];
+  const px = (lon) => +((lon - 101.6) * 40 + 40).toFixed(1), py = (lat) => +((23.7 - lat) * 38).toFixed(1);
+  function kartenSVG() {
+    const pfad = "M" + UMRISS.map(([a, b]) => px(a) + " " + py(b)).join(" L") + " Z";
+    const orte = K.orte.map((o) => {
+      const x = px(o.lon), y = py(o.lat), an = o.id === S.ort, l = o.label === "l";
+      const ring = o.reise === "fest" ? `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="var(--rot)" stroke-width="2.5"/>` : o.reise === "kandidat" ? `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="var(--rot)" stroke-width="1.6" stroke-dasharray="3 2.5"/>` : "";
+      return `<g class="ort${an ? " an" : ""}" data-ort="${o.id}" tabindex="0" role="button" aria-label="${esc(o.name)}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/>${ring}<circle cx="${x}" cy="${y}" r="${an ? 6.5 : 5}" fill="${o.reise === "fest" ? "var(--rot)" : an ? "var(--rot)" : "#2f6f73"}"/><text x="${l ? x - 14 : x + 14}" y="${y + 4 + (o.dy || 0)}" text-anchor="${l ? "end" : "start"}">${esc(o.name)}</text></g>`;
+    }).join("");
+    return `<svg viewBox="0 0 410 600" role="img" aria-label="Karte Vietnams mit den Orten des Reiseführers"><path d="${pfad}" fill="var(--land)" stroke="var(--landr)" stroke-width="1.6" stroke-linejoin="round"/><text x="372" y="420" font-size="12" fill="var(--mute)" text-anchor="middle" transform="rotate(-72 372 420)">Südchinesisches Meer</text>${orte}</svg>`;
+  }
+  function allesZeichnen() { zeichneKopf(); zeichneReiter(); zeichneAnsicht(); if (S.offen) zeichneDetail(); }
+
+  /* ---------- Detail ---------- */
+  function oeffne(id) { S.offen = id; S.dLaenge = S.laenge; zeichneDetail(); $("#detail").classList.add("auf"); $("#detail").setAttribute("aria-hidden", "false"); $("#schleier").classList.add("auf"); setTimeout(() => { const z = $("#detail .zu"); if (z) z.focus(); }, 50); }
+  function schliesse() { const id = S.offen; S.offen = null; $("#detail").classList.remove("auf"); $("#detail").setAttribute("aria-hidden", "true"); $("#schleier").classList.remove("auf"); const c = id && document.querySelector(`.card[data-id="${CSS.escape(id)}"]`); if (c) c.focus(); }
+  function zeichneDetail() {
+    const t = themaVon(S.offen); if (!t) return schliesse();
+    const g = S.gehoert[t.id];
+    $("#detail").innerHTML = `<div class="dkopf" style="background:${farbe(t)}"><small>${esc(etikett(t))} · Niveau ${t.n || 4}</small><h3 id="dTitel">${esc(t.t)}</h3><button class="zu" aria-label="Schließen">×</button></div>
+      <div class="dinhalt"><p class="einstieg">${esc(t.e)}</p><p class="faden"><b>Roter Faden:</b> ${esc(t.f)}</p>
+      <ul class="ziele">${t.z.map((z) => `<li><span>${esc((K.agenten[z[0]] || {}).name || z[0])}</span>${esc(z[1])}</li>`).join("")}</ul>
+      <details class="vorschau"><summary>Strang ansehen (so geht er an den Vorleser)</summary><pre>${esc(strangVon(t, S.dLaenge))}</pre></details>
+      ${t.wunsch ? `<p><button class="knopf leise" data-loesch="${esc(t.id)}">Wunsch-Karte löschen</button></p>` : ""}</div>
+      <div class="daktion"><div class="laengen" role="group" aria-label="Länge">${LAENGEN.map((l) => `<button data-dl="${l}" aria-pressed="${S.dLaenge === l}">${l}</button>`).join("")}<span style="font-size:14px">Min.</span></div>
+      <a class="knopf rot" data-chat="${esc(t.id)}" href="https://claude.ai/new" target="_blank" rel="noopener" title="Schickt den Strang an den Vorleser auf der Claude-VM; ohne Verbindung wartet er im Gerät">🖥️ An den Vorleser schicken</a>
+      <button class="knopf leise" data-kop="${esc(t.id)}">📋 Strang kopieren</button>
+      <button class="knopf leise" data-gehoert="${esc(t.id)}">${g ? "Als ungehört markieren" : "Als gehört markieren"}</button></div>`;
+  }
+
+  /* ---------- Kopieren ---------- */
+  let toastT = 0;
+  function zeigeToast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("auf"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("auf"), 3200); }
+  async function kopiere(id, laenge) {
+    const t = themaVon(id); if (!t) return;
+    const text = strangVon(t, laenge);
+    const probe = F.strangLesen(text)[0]; // Probe: liest der Strang sich zurück?
+    if (!probe || !probe.id || probe.ziele.length !== t.z.length) { zeigeToast("Fehler: Der Strang ließ sich nicht prüfen."); return; }
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e2) { ok = false; } ta.remove();
+    }
+    if (!ok) { $("#manuellText").value = text; $("#manuell").classList.add("auf"); $("#manuellText").select(); }
+    else zeigeToast("„" + t.t + "“ (" + laenge + " Min.) kopiert – im Vorleser einfügen.");
+    if (!S.gehoert[id]) { S.gehoert[id] = Date.now(); speichereStand(); }
+    allesZeichnen();
+  }
+
+  /* ---------- 💬 Per Chat an den Vorleser (13.12.2026, Wunsch des Nutzers: Thema direkt per neuem Chat an den Vorleser
+     schicken, ohne Strang zu kopieren und im Vorleser einzufügen) ----------
+     Der Knopf ist ein echter Link (target _blank) auf claude.ai/new?q=<Auftrag + Strang>. Den Link setzt die Seite erst beim
+     Antippen (pointerdown, focus, click), damit nicht jede Karte ihren ganzen Strang im Link trägt.
+     Auftragstext und Kennung sind WÖRTLICH aus dem Vorleser übernommen (chatAuftragId/chatAuftragText, Stand 13.12.2026,
+     https://claude.ai/artifact/BkfRWNzxDrXMJxeS44hYvG). Ändert sich der Auftrag im Vorleser, hier gleichziehen.
+     Claude kürzt q bei rund 14 000 Zeichen (Befund im Vorleser vom 26.11.2026); über CHAT_MAX Zeichen öffnet der Knopf
+     deshalb keinen Chat, sondern kopiert Auftrag und Strang zusammen und sagt das. */
+function chatAuftragId(){ return "sc-" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+function chatAuftragText(id){
+  return `VORLESER · STRANG AUS DEM CHAT
+Auftrag: ${id}
+Modell: Dieser Auftrag ist für Claude Opus gedacht. Läuft dieser Chat mit einem anderen Modell, sag das zuerst in einem Satz und frag, ob du trotzdem weitermachen sollst.
+App: Vorleser, https://claude.ai/artifact/BkfRWNzxDrXMJxeS44hYvG (Slug 57140c24-94d7-405a-911b-1f7469b5c37d)
+
+WORUM ES GEHT
+Unter diesem Auftrag fügt der Nutzer einen oder mehrere Stränge ein (aus dem Wissensnetz oder dem Vietnam-Reisebuch). Ein Strang beginnt mit „ERZÄHLER-STRANG“ und endet mit einer Zeile „ENDE“. Du legst jeden Strang im Vorleser ab; der Rechner des Vorlesers (ein dauerhaft offener Vorleser auf der Claude-VM) schreibt den Text, plant die Szenen und bestellt die Fotos. Du suchst danach in diesem Chat die Fotos. Danach rechnet der Rechner Bilder und Ton und legt den fertigen Strang für alle Geräte ab.
+
+SCHRITTE
+1. Prüfen: Jeder Strang beginnt mit „ERZÄHLER-STRANG“, hat eine Zeile „Strang:“, mindestens ein Ziel und endet mit „ENDE“. Fehlt der Strang oder ist er unvollständig, sag das dem Nutzer in einem Satz und bitte ihn, ihn ganz einzufügen. Ändere den Text nie, kürze nichts, erfinde nichts dazu.
+2. Rechner prüfen: mit db_get auf den Vorleser (Slug oben) das Dokument rechner/haupt lesen. Ist es nicht da oder ist das Feld am älter als 5 Minuten, sag dem Nutzer in einem Satz: „Der Vorleser auf der VM läuft gerade nicht; er übernimmt den Strang, sobald er dort offen ist (Schalter „Rechnet für Chat-Stränge“ und Passphrase).“ Lege den Strang trotzdem ab.
+3. Ablegen: Je Strang mit db_write (set) das Dokument eingang/${id}-<n> schreiben (n = 1, 2, … in der Reihenfolge der Stränge), genau so:
+{"status":"neu","text":"<der ganze Strang wörtlich, von ERZÄHLER-STRANG bis ENDE>","am":<Zeit in ms>,"auftrag":"${id}"}
+Sag dem Nutzer danach in einem Satz, wie viele Stränge abgelegt sind und dass du jetzt auf den Text wartest.
+4. Warten: Lies je Strang das Dokument eingang/${id}-<n> mit db_get, dazwischen jeweils mit Bash „sleep 240“ warten. Der Rechner schreibt dort seinen Stand (status, schritt, teileText, meldung, am); das Feld text bleibt dein abgelegter Strang. Sobald das Feld fotoAuftrag gesetzt ist, geht es für diesen Strang mit Schritt 5 weiter. Gib dem Nutzer höchstens alle 20 Minuten eine Zeile zum Stand (etwa „Text 4 von 6 Teilen fertig“). Steht status auf "fehler", nenne dem Nutzer die meldung und hör für diesen Strang auf. Ist nach 2 Stunden noch kein fotoAuftrag da, sag dem Nutzer, woran es hängt (aus status, schritt, meldung und rechner/haupt), und dass der Vorleser den Foto-Auftrag dann in der Liste unter „📋 Foto-Auftrag kopieren“ bereithält; dann hörst du auf.
+5. Fotos: Mit db_get das Dokument fotos/<fotoAuftrag> lesen. Das Feld auftrag ist der vollständige Foto-Auftrag; befolge ihn genau, als hätte der Nutzer ihn dir geschickt (die Teile stehen im Feld teile). Für die Bilder aus dem Netz nimm den Browser nach den Regeln des Nutzers (Claude in Chrome; nur wo er fehlt, den eingebauten Browser). Mehrere Stränge arbeitest du nacheinander ab.
+6. Abschluss: Sag dem Nutzer in zwei Zeilen, was angekommen ist (Stränge, Fotos je Strang) und dass der Strang am Handy im Vorleser unter „📨 Aus dem Chat“ mit „⬇ Holen“ bereitsteht, sobald dort „Überall“ erreicht ist; Bilder und Ton rechnet jetzt der Rechner.
+
+REGELN
+- Nie die Seite des Vorlesers veröffentlichen oder ändern (kein publish_files, kein copy_file, kein declare_capabilities); erlaubt sind db_get, db_write auf eingang/${id}-<n> und, was der Foto-Auftrag erlaubt (upload_asset und db_write auf fotos/<fotoAuftrag>).
+- Keine Passphrase eingeben, nichts kaufen, keine Konten anlegen.
+- Schreibe nie in gendergerechter Sprache; verwende das generische Maskulinum.
+
+STRANG (vom Nutzer hier darunter eingefügt):
+`;
+}
+  const CHAT_MAX = 12000;
+  function chatText(id) {
+    const t = themaVon(id); if (!t) return null;
+    const laenge = S.offen === id ? S.dLaenge : S.laenge;
+    const strang = strangVon(t, laenge);
+    const probe = F.strangLesen(strang)[0];
+    if (!probe || !probe.id || probe.ziele.length !== t.z.length) return { fehler: true, t, laenge };
+    return { t, laenge, text: chatAuftragText(chatAuftragId()) + strang.replace(/\s+$/, "") + "\n" };
+  }
+  function chatLinkSetzen(a) {
+    if (!a || !a.dataset.chat) return;
+    if (a.dataset.am && Date.now() - +a.dataset.am < 15000) return;   // dieselbe Kennung für pointerdown und click
+    const c = chatText(a.dataset.chat);
+    a.dataset.am = String(Date.now());
+    if (!c || c.fehler || c.text.length > CHAT_MAX) { a.dataset.zulang = c && !c.fehler ? "1" : ""; a.dataset.fehler = c && c.fehler ? "1" : ""; a.href = "https://claude.ai/new"; return; }
+    a.dataset.zulang = ""; a.dataset.fehler = "";
+    a.href = "https://claude.ai/new?q=" + encodeURIComponent(c.text);
+  }
+  ["pointerdown", "focusin"].forEach((n) => document.addEventListener(n, (ev) => { const a = ev.target.closest && ev.target.closest("a[data-chat]"); if (a) chatLinkSetzen(a); }, true));
+  async function chatGeklickt(a, ev) {
+    ev.stopPropagation();
+    if (window.HOER) { ev.preventDefault(); return anVorleserVm(a.dataset.chat); }
+    chatLinkSetzen(a);
+    const id = a.dataset.chat, t = themaVon(id); if (!t) { ev.preventDefault(); return; }
+    if (a.dataset.fehler === "1") { ev.preventDefault(); zeigeToast("Fehler: Der Strang ließ sich nicht prüfen."); return; }
+    if (a.dataset.zulang === "1") {
+      ev.preventDefault();
+      const c = chatText(id), text = c.text;
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+      if (!ok) { $("#manuellText").value = text; $("#manuell").classList.add("auf"); $("#manuellText").select(); }
+      else zeigeToast("Zu lang für einen Chat-Link: Auftrag und Strang sind kopiert. Neuen Chat öffnen, Opus wählen, einfügen und senden.");
+    } else {
+      delete a.dataset.am;   // nächster Tipp bekommt eine neue Auftrags-Kennung
+      setTimeout(() => zeigeToast("💬 Neuer Chat offen? Dort Opus wählen und senden. Öffnet sich nichts: „📋“ nutzen."), 600);
+    }
+    if (!S.gehoert[id]) { S.gehoert[id] = Date.now(); speichereStand(); }
+    setTimeout(allesZeichnen, 800);   // erst nach dem Öffnen neu zeichnen, sonst verschwindet der Link unter dem Finger
+  }
+
+  /* ---------- Thema auf Wunsch (ein Modellaufruf, Stufe Komplex) ---------- */
+  const SPRACHREGEL = "Sprachregel für jede Antwort: Schreibe nie in gendergerechter Sprache – keine Gendersternchen, Doppelpunkte, Binnen-I, Unterstriche, Schrägstrich- oder Paarformen („Nutzerinnen und Nutzer“) und keine Partizip-Umschreibungen („Studierende“). Verwende das generische Maskulinum („der Nutzer“, „die Teilnehmer“). Stelle Personen nur dann weiblich dar, wenn das ausdrücklich aus einer Quelle hervorgeht.\n\n";
+  let wunschLaeuft = false;
+  async function wunsch() {
+    const text = $("#wText").value.trim(), st = $("#wStatus");
+    if (!text || wunschLaeuft) return;
+    if (!sample) { return wunschAnVm(text); }
+    wunschLaeuft = true; $("#wLos").disabled = true; st.className = "status"; st.textContent = "Karte wird geschrieben …";
+    const titel = alleThemen().map((t) => "- " + t.t + " (" + etikett(t) + ")").join("\n");
+    const prompt = SPRACHREGEL + `Du schreibst eine Themenkarte für einen deutschsprachigen Reiseführer zu Vietnam im Stil von Marco Polo oder Lonely Planet, aber zum Hören. Die Karte wird später von einer Hör-App mit vier Erzählern als Doku erzählt.
+
+Wunsch des Lesers: """${text}"""
+
+Vorhandene Themen (nicht wiederholen; überschneidet sich der Wunsch, setze einen klar anderen Schwerpunkt und grenze die Ziele davon ab):
+${titel}
+
+Kapitel (Feld kap, für Themen, die das ganze Land betreffen): ${K.kapitel.map((k) => k.id + " = " + k.name).join("; ")}
+Orte (Feld ort, für Themen an einem Ort): ${K.orte.map((o) => o.id + " = " + o.name).join("; ")}
+Setze genau eines von kap oder ort.
+
+Erzähler (Feld agent in z): ${Object.values(K.agenten).map((a) => a.id + " = " + a.name + ": " + a.praesentation).join(" | ")}
+
+Antworte nur mit JSON: {"kap" oder "ort": "<id>", "t": "Titel, höchstens 8 Wörter", "s": "Teaser für die Karte, ein bis zwei Sätze", "e": "Einstieg: zwei bis drei Sätze, eine Szene oder Beobachtung, die mit einer Frage endet", "f": "Roter Faden in einem Satz", "n": Niveau 3 bis 5, "z": [["<agent>", "Ziel: was erzählt wird, ein Satz", "Kernpunkt: die Aussage, die das Ziel trägt, ein Satz"], ...]} mit 3 bis 5 Zielen. Nur belastbare Fakten; wo sich etwas ändern kann (Preise, Regeln), so formulieren, dass klar ist, dass es vor Ort zu prüfen ist. Deutsch, vietnamesische Namen mit diakritischen Zeichen.`;
+    try {
+      const r = await sample.json(prompt, {});
+      const k = r && (KAP[r.kap] ? { kap: r.kap } : ORT[r.ort] ? { ort: r.ort } : null);
+      const z = Array.isArray(r && r.z) ? r.z.filter((x) => Array.isArray(x) && K.agenten[x[0]] && x[1] && x[2]).map((x) => [x[0], String(x[1]), String(x[2])]) : [];
+      if (!k || !r.t || !r.e || z.length < 2) throw new Error("Die Antwort hatte nicht die erwartete Form. Bitte noch einmal versuchen.");
+      const t = Object.assign({ id: "VN-W" + Date.now().toString(36).toUpperCase(), wunsch: text, t: String(r.t), s: String(r.s || ""), e: String(r.e), f: String(r.f || ""), n: Math.min(5, Math.max(3, parseInt(r.n, 10) || 4)), z, erstellt: Date.now() }, k);
+      S.wuensche.push(t);
+      if (db && uid) await db.collection("data/users/" + uid).doc("w-" + t.id).set(t);
+      else speicherHinweis = "Wunsch-Karten bleiben nur bis zum Neuladen, weil der Speicher nicht verfügbar ist.";
+      $("#wText").value = ""; st.textContent = "Neue Karte: „" + t.t + "“." + (speicherHinweis ? " " + speicherHinweis : "");
+      S.ansicht = "wunsch"; allesZeichnen(); oeffne(t.id);
+    } catch (e) {
+      st.className = "status fehler";
+      st.textContent = e && e.code === "rate_limited" ? "Gerade zu viele Anfragen – bitte in einer Minute noch einmal." : e && e.code === "not_granted" ? "Claude-Zugriff wurde nicht erlaubt." : "Fehler: " + (e && e.message || e);
+    } finally { wunschLaeuft = false; $("#wLos").disabled = false; }
+  }
+
+  /* ---------- Ereignisse ---------- */
+  document.addEventListener("click", (ev) => {
+    const ch = ev.target.closest("a[data-chat]");
+    if (ch) { chatGeklickt(ch, ev); return; }
+    const b = ev.target.closest("button, .card, .ort");
+    if (!b) { if (ev.target.id === "schleier") schliesse(); return; }
+    if (b.dataset.kop) { ev.stopPropagation(); kopiere(b.dataset.kop, S.offen === b.dataset.kop ? S.dLaenge : S.laenge); return; }
+    if (b.dataset.l) { S.laenge = +b.dataset.l; speichereStand(); allesZeichnen(); return; }
+    if (b.dataset.dl) { S.dLaenge = +b.dataset.dl; zeichneDetail(); return; }
+    if (b.dataset.v) { S.ansicht = b.dataset.v; allesZeichnen(); $("#main").scrollIntoView({ block: "start" }); return; }
+    if (b.dataset.ort) { S.ort = b.dataset.ort; zeichneAnsicht(); return; }
+    if (b.dataset.gehoert) { const id = b.dataset.gehoert; if (S.gehoert[id]) delete S.gehoert[id]; else S.gehoert[id] = Date.now(); speichereStand(); allesZeichnen(); return; }
+    if (b.dataset.loesch) { const id = b.dataset.loesch; S.wuensche = S.wuensche.filter((t) => t.id !== id); delete S.gehoert[id]; if (db && uid) db.collection("data/users/" + uid).doc("w-" + id).delete().catch(() => {}); speichereStand(); schliesse(); allesZeichnen(); return; }
+    if (b.classList.contains("zu")) { schliesse(); return; }
+    if (b.id === "wLos") { wunsch(); return; }
+    if (b.id === "manuellZu") { $("#manuell").classList.remove("auf"); return; }
+    if (b.classList.contains("card")) oeffne(b.dataset.id);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { if ($("#manuell").classList.contains("auf")) $("#manuell").classList.remove("auf"); else if (S.offen) schliesse(); }
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches(".card, .ort")) { ev.preventDefault(); ev.target.click(); }
+    if (ev.key === "Enter" && ev.target.id === "wText" && !ev.shiftKey) { ev.preventDefault(); wunsch(); }
+  });
+  $("#schleier").addEventListener("click", schliesse);
+
+  /* ---------- Start ---------- */
+  const l = lokal.lesen(); if (l) { S.gehoert = l.gehoert || {}; if (LAENGEN.includes(l.laenge)) S.laenge = l.laenge; }
+  allesZeichnen();
+  /* ---------- App (13.12.2026): Speicher im Gerät, Abgleich und Aufträge über die Claude-VM ----------
+     Gehörtes, Länge und Wunsch-Karten liegen im Gerät (vmDb: Spiegel und Warteschlange). Jede Änderung am Gehörten geht als
+     Liste „aenderungen“ mit, damit die VM sie mit dem Reiseführer im Browser zusammenführt, ohne etwas zu überschreiben
+     (Antwort des Nutzers vom 13.12.2026: „Über die VM abgleichen“). Ohne VM wird nur gesammelt („Nur sammeln“). */
+  async function wunschAnVm(text) {
+    const st = $("#wStatus");
+    const id = "a-" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    try {
+      await db.doc("auftraege/" + id).set({ art: "karte", wunsch: text, themen: alleThemen().map((t) => t.t + " (" + etikett(t) + ")"), am: Date.now(), probeKap: K.kapitel[0].id });
+      $("#wText").value = ""; st.className = "status";
+      try { await HOER.ausgang.senden(); } catch (e) {}
+      st.textContent = !(await HOER.ausgang.offenFuer("reisefuehrer", "auftraege/" + id)) ? "✓ Dein Wunsch ist bei der VM. Die Karte erscheint hier von selbst, sobald sie geschrieben ist." : "✓ Dein Wunsch ist gespeichert. Er geht an die VM, sobald eine Verbindung besteht; die Karte erscheint dann hier.";
+      RA.offeneWuensche = (RA.offeneWuensche || 0) + 1;
+    } catch (e) { st.className = "status fehler"; st.textContent = "Wunsch ließ sich nicht speichern: " + (e && e.message || e); }
+  }
+  async function anVorleserVm(id) {
+    const t = themaVon(id); if (!t) return;
+    const laenge = S.offen === id ? S.dLaenge : S.laenge;
+    const strang = strangVon(t, laenge), probe = F.strangLesen(strang)[0];
+    if (!probe || !probe.id || probe.ziele.length !== t.z.length) { zeigeToast("Fehler: Der Strang ließ sich nicht prüfen."); return; }
+    const eid = chatAuftragId() + "-1";
+    try {
+      await HOER.vmDb("vorleser").doc("eingang/" + eid).set({ status: "neu", text: strang.replace(/\s+$/, "") + "\n", am: Date.now(), auftrag: eid, von: "reisefuehrer" });
+      try { await HOER.ausgang.senden(); } catch (e) {}
+      zeigeToast(!(await HOER.ausgang.offenFuer("vorleser", "eingang/" + eid)) ? "🖥️ An den Vorleser geschickt." : "🖥️ Gemerkt – geht an den Vorleser, sobald die VM erreichbar ist.");
+    } catch (e) { zeigeToast("Ließ sich nicht speichern: " + (e && e.message || e)); return; }
+    if (!S.gehoert[id]) { S.gehoert[id] = Date.now(); speichereStand(); }
+    setTimeout(allesZeichnen, 300);
+  }
+  const RA = {
+    ops: [], letzt: null, laengeLetzt: null, offeneWuensche: 0,
+    merke() {
+      const alt = RA.letzt || {}, jetzt = S.gehoert || {}, am = Date.now();
+      for (const k of Object.keys(jetzt)) if (!(k in alt)) RA.ops.push({ id: k, an: true, am: jetzt[k] || am });
+      for (const k of Object.keys(alt)) if (!(k in jetzt)) RA.ops.push({ id: k, an: false, am });
+      if (RA.laengeLetzt != null && RA.laengeLetzt !== S.laenge) RA.ops.push({ laenge: S.laenge, am });
+      RA.letzt = Object.assign({}, jetzt); RA.laengeLetzt = S.laenge;
+      HOER.speicher.schreib("reise:ops", RA.ops).catch(() => {});
+      return RA.ops.slice();
+    },
+    anwenden(gehoert, laenge) {
+      const g = Object.assign({}, gehoert || {}); let l = laenge;
+      for (const o of RA.ops) { if (o.laenge) l = o.laenge; else if (o.an) g[o.id] = o.am; else delete g[o.id]; }
+      return { g, l };
+    }
+  };
+  async function abgleichen(nurSpiegel) {
+    let snap;
+    try { snap = await db.collection("data/users/" + uid).get(nurSpiegel ? { nurSpiegel: true } : undefined); } catch (e) { return; }
+    const vorherSig = JSON.stringify([S.gehoert, S.laenge, S.wuensche.map((t) => t.id)]);
+    let stand = null; const w = [];
+    snap.docs.forEach((doc) => { const v = doc.data() || {}; if (doc.id === "stand") stand = v; else if (doc.id.startsWith("w-") && v.id && Array.isArray(v.z)) w.push(v); });
+    if (stand) {
+      const r = RA.anwenden(stand.gehoert, LAENGEN.includes(stand.laenge) ? stand.laenge : S.laenge);
+      S.gehoert = r.g; S.laenge = r.l; RA.letzt = Object.assign({}, r.g); RA.laengeLetzt = r.l; lokal.schreiben();
+    }
+    const vorher = new Set(S.wuensche.map((t) => t.id));
+    S.wuensche = w.sort((a, b) => (a.erstellt || 0) - (b.erstellt || 0));
+    const neu = S.wuensche.filter((t) => !vorher.has(t.id));
+    if (neu.length && RA.gestartet) { zeigeToast("✎ Neue Karte: „" + neu[0].t + "“" + (neu.length > 1 ? " und " + (neu.length - 1) + " weitere" : "")); const st = $("#wStatus"); if (st) { st.className = "status"; st.textContent = ""; } }
+    RA.gestartet = true;
+    if (JSON.stringify([S.gehoert, S.laenge, S.wuensche.map((t) => t.id)]) !== vorherSig) allesZeichnen();   // nur bei Änderung neu zeichnen
+  }
+  (async () => {
+    db = HOER.vmDb("reisefuehrer"); uid = "ich"; sample = null;
+    RA.ops = (await HOER.speicher.lies("reise:ops")) || [];
+    RA.letzt = Object.assign({}, S.gehoert); RA.laengeLetzt = S.laenge;
+    HOER.ausgang.beiBestaetigung((e) => {
+      if (e.app !== "reisefuehrer" || e.pfad !== "data/users/" + uid + "/stand" || !e.data) return;
+      const weg = new Set((e.data.aenderungen || []).map((o) => JSON.stringify(o)));
+      RA.ops = RA.ops.filter((o) => !weg.has(JSON.stringify(o)));
+      HOER.speicher.schreib("reise:ops", RA.ops).catch(() => {});
+    });
+    HOER.setzeToast((t) => zeigeToast(t));
+    HOER.pill(".kopf-r");
+    await abgleichen(true);   // erst sofort aus dem Gerät
+    await abgleichen();
+    HOER.beiVerbindung(abgleichen);
+  })();
+}
+</script>
+</body>
+</html>

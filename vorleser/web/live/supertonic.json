@@ -1,0 +1,54 @@
+{
+ "name": "supertonic",
+ "files": [
+  {
+   "filename": "/duration_predictor.int8.onnx",
+   "start": 0,
+   "end": 3700147
+  },
+  {
+   "filename": "/text_encoder.int8.onnx",
+   "start": 3700147,
+   "end": 40116297
+  },
+  {
+   "filename": "/vector_estimator.int8.onnx",
+   "start": 40116297,
+   "end": 118517130
+  },
+  {
+   "filename": "/vocoder.int8.onnx",
+   "start": 118517130,
+   "end": 144508203
+  },
+  {
+   "filename": "/tts.json",
+   "start": 144508203,
+   "end": 144516456
+  },
+  {
+   "filename": "/unicode_indexer.bin",
+   "start": 144516456,
+   "end": 144778600
+  },
+  {
+   "filename": "/voice.bin",
+   "start": 144778600,
+   "end": 145295768
+  }
+ ],
+ "remote_package_size": 145295768,
+ "stuecke": [
+  "supertonic.000.wasm",
+  "supertonic.001.wasm",
+  "supertonic.002.wasm",
+  "supertonic.003.wasm",
+  "supertonic.004.wasm",
+  "supertonic.005.wasm",
+  "supertonic.006.wasm",
+  "supertonic.007.wasm",
+  "supertonic.008.wasm",
+  "supertonic.009.wasm"
+ ],
+ "sha256": "c2177b44017384b7"
+}
