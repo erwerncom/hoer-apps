@@ -3,7 +3,7 @@
   "appName": "Vietnam-Notizbuch",
   "webDir": "web",
   "ios": {
-    "contentInset": "never"
+    "contentInset": "always"
   },
   "plugins": {
     "CapacitorHttp": {
