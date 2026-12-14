@@ -534,6 +534,9 @@ html.mobil,html.mobil body{overflow:hidden;overscroll-behavior:none}
 .holo.mobil .mob-seite button[aria-pressed="true"]{background:#F28C28;border-color:#F28C28;color:#1B1205;font-weight:700}
 .holo.mobil .mob-seite button:active{transform:scale(.95)}
 .holo.mobil .mob-seite.zu button{opacity:.42}
+.holo.mobil .mob-seite.schmal:not([hidden]){padding:6px 2px;gap:8px}
+.holo.mobil .mob-seite.schmal button{min-height:54px;padding:4px 1px;border-radius:12px}
+.holo.mobil .mob-seite.schmal button .nm{display:none}
 .holo.mobil.seiten-hoch .mob-seite:not([hidden]){left:0;right:0;top:auto;bottom:auto;flex-direction:row;gap:8px;padding:6px 10px}
 .holo.mobil.seiten-hoch .mob-seite.rechts{top:0;align-items:flex-end}
 .holo.mobil.seiten-hoch .mob-seite.links{bottom:0;align-items:flex-start}
@@ -7379,7 +7382,7 @@ let WERT_FREMD = new Map(), wertTimer = 0, wertLaeuft = false, wertGeladen = fal
 const wertKennung = t => "w" + spiegelHash(String(t));
 const wertSt = x => ({ holoPlus: { x: { gruende: x.plus || [] } }, holoMaengel: { x: { gruende: x.neg || [] } }, holoVerpasst: { x: !!x.verpasst } });
 function wertDaten(){
-  const aus = new Map(), teile = new Set();
+  const aus = new Map(), teile = new Set(), zeit = new Map();   // zeit (14.12.2026): letzte Chip-Änderung je Szene, für das Einsortieren auf der VM
   for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || !Array.isArray(p.holo.szenen)) continue;
     const teil = wertKennung(st.id + "|" + zid); teile.add(teil);
@@ -7390,11 +7393,19 @@ function wertDaten(){
       const reg = (sz.zug && sz.zug.variante) || sz.vid || null, ges = szGesehen(p, sz), teuer = !!(st.holoTeuer || {})[k];   // gesehen: zählt auch unbewertet (mit 0) im Regie-Wert anderer Geräte
       const pz = szPause(sz) && szSicht(p, sz);   // 19.11.2026: Wertungspause – nur für die Kosten anderer Geräte, nie als gesehen
       if (!reg || (!plus.length && !neg.length && !vp && !neutral && !ges && !teuer && !pz)) return;
-      aus.set(wertKennung(st.id + "|" + k), { teil, reg, man: p.holo.modell === "manager" && p.holo.manZug ? p.holo.manZug.variante || null : null,
+      const wid = wertKennung(st.id + "|" + k), ca = chipZeit(st, k); if (ca) zeit.set(wid, ca);
+      aus.set(wid, { teil, reg, man: p.holo.modell === "manager" && p.holo.manZug ? p.holo.manZug.variante || null : null,
         art: sz.art || null, zufall: !!sz.zufall, ...(sz.erprobt ? { erprobt: true } : {}), ...(sz.vertreter ? { vertreter: true } : {}), plus: plus.slice(), neg: neg.slice(), verpasst: vp, neutral, ...(ges ? { gesehen: true } : {}), ...(pz ? { pause: true } : {}), teilAm: p.holo.am || 0, ...(teuer ? { teuer: true } : {}), ...(fotoWirklichGezeigt(p, sz) ? { foto: true } : {}), ...(sz.foto && fotoHerkunft(sz.foto) === "gezeichnet" ? { gz: true } : {}), ...(sz.foto && (sz.foto.studio || (p.studioAlt && p.studioAlt.studio)) ? { studio: sz.foto.studio || p.studioAlt.studio } : {}), ...((fotoWirklichGezeigt(p, sz) || plus.some(istBildPlus) || neg.some(istBildNeg)) && p.holo.redZug && p.holo.redZug.variante ? { red: p.holo.redZug.variante } : {}), ...(kz[i] ? { kosten: kz[i].kosten, bs: kz[i].bs, gs: kz[i].gs, zk: kz[i].zk } : {}) });
     });
   }
-  return { aus, teile };
+  return { aus, teile, zeit };
+}
+// iPhone-App (14.12.2026): Dort liest der Vorleser szenen_wertung nicht von der VM (nicht gespiegelt). Ohne gemerkten Stand
+// schickte er bei jedem Öffnen alle Szenen-Wertungen erneut an die VM; darum merkt sich nur die App, was schon unterwegs ist.
+const WERT_LOKAL = KEY + "-wertstand";
+function wertLokal(id, h, teil){
+  if (!window.HOER) return;
+  try { const m = JSON.parse(localStorage.getItem(WERT_LOKAL) || "{}"); if (h == null) delete m[id]; else m[id] = { h, t: teil || "" }; localStorage.setItem(WERT_LOKAL, JSON.stringify(m)); } catch(e){ /* dann schickt die App erneut; die VM sortiert Wiederholungen ohne Änderung ein */ }
 }
 function wertPlanen(){ if (!ARENA_DB || !wertGeladen) return; clearTimeout(wertTimer); wertTimer = setTimeout(wertSichern, 5000); }
 async function wertLaden(){
@@ -7402,19 +7413,20 @@ async function wertLaden(){
     const snap = await ARENA_DB.collection(WERT_SAMMLUNG).get(), { teile } = wertDaten(), fremd = new Map();
     snap.docs.forEach(d => { if (!d.exists) return; const x = d.data() || {}; WERT_STAND[d.id] = x.h || ""; WERT_TEIL[d.id] = x.teil || "";
       if (!teile.has(x.teil)) fremd.set(d.id, x); });
+    if (window.HOER) try { const m = JSON.parse(localStorage.getItem(WERT_LOKAL) || "{}"); for (const [id, x] of Object.entries(m)) if (!(id in WERT_STAND) && x){ WERT_STAND[id] = x.h || ""; WERT_TEIL[id] = x.t || ""; } } catch(e){ /* ohne gemerkten Stand */ }
     WERT_FREMD = fremd; wertGeladen = true; wertSichern();
   } catch(e){ /* ohne Sicherung weiter */ }
 }
 async function wertSichern(){
   if (!ARENA_DB || wertLaeuft || !wertGeladen) return; wertLaeuft = true;
   try {
-    const { aus, teile } = wertDaten();
+    const { aus, teile, zeit } = wertDaten();
     for (const [id, d] of aus){
       const h = spiegelHash(JSON.stringify(d)); if (WERT_STAND[id] === h) continue;
-      try { await ARENA_DB.doc(WERT_SAMMLUNG + "/" + id).set(Object.assign({}, d, { h, am: Date.now() })); WERT_STAND[id] = h; WERT_TEIL[id] = d.teil; WERT_FREMD.delete(id); } catch(e){}
+      try { await ARENA_DB.doc(WERT_SAMMLUNG + "/" + id).set(Object.assign({}, d, { h, am: Date.now() }, zeit.has(id) ? { ca: zeit.get(id) } : {})); WERT_STAND[id] = h; WERT_TEIL[id] = d.teil; WERT_FREMD.delete(id); wertLokal(id, h, d.teil); } catch(e){}
     }
     for (const id of Object.keys(WERT_STAND)) if (!aus.has(id) && teile.has(WERT_TEIL[id])){   // Wertung hier zurückgenommen
-      try { await ARENA_DB.doc(WERT_SAMMLUNG + "/" + id).delete(); delete WERT_STAND[id]; delete WERT_TEIL[id]; } catch(e){}
+      try { await ARENA_DB.doc(WERT_SAMMLUNG + "/" + id).delete(); delete WERT_STAND[id]; delete WERT_TEIL[id]; wertLokal(id, null); } catch(e){}
     }
   } catch(e){ /* die Sicherung darf den Vorleser nie stören */ }
   finally { wertLaeuft = false; }
@@ -9559,7 +9571,7 @@ function mobilAn(){ return !!(S.mobil && VIEW.sid && S.buehne); }
    ein zweiter Tipp nimmt die Wertung zurück. Eine so gewertete Szene hält an ihrem Ende nicht mehr zur Bewertung an.
    Ist der Rand schmaler als MOB_SEITE_MIN (hochkant, schmale Fenster), bleiben die Seiten leer. Während der Bewertungsebene,
    in der Wertungspause und ohne Bilder zum laufenden Teil stehen keine Knöpfe. */
-const MOB_SEITE_MIN = 52, MOB_SEITE_MIN_H = 70;
+const MOB_SEITE_MIN = window.HOER ? 40 : 52, MOB_SEITE_MIN_H = 70, MOB_SEITE_VOLL = 52;
 function mobSeiten(){ try { mobSeitenBau(); } catch(x){ /* Seitenknöpfe dürfen die Bühne nie stören */ } }
 function mobSeitenBau(){
   const el = HOLO.el; if (!el) return;
@@ -9612,6 +9624,7 @@ function mobSeitenBau(){
   L.innerHTML = links.map(knopf).join(""); R.innerHTML = rechts.map(knopf).join("");
   L.hidden = !links.length; R.hidden = !rechts.length;
   L.classList.toggle("zu", blass); R.classList.toggle("zu", blass);
+  const schmal = !hoch && rand < MOB_SEITE_VOLL; L.classList.toggle("schmal", schmal); R.classList.toggle("schmal", schmal);
   const alle = links.concat(rechts);
   [L, R].forEach(box => box.querySelectorAll("button").forEach(b => {
     b.addEventListener("contextmenu", ev => ev.preventDefault());
@@ -12440,6 +12453,157 @@ async function chatListeLesen(sofort){
   if (r) CHAT.rechner = chatDa(r) ? chatInhalt(r) : null;
 }
 
+/* ---- Wertungen vom iPhone einsortieren (14.12.2026, Tutor „Vorleser, Reiseführer und Notizbuch als iPhone-Apps“, Rückweg der Wertungen Punkt 4) ----
+   Die iPhone-App schickt Wertungen über die Claude-VM; deren täglicher Abgleich legt sie unverändert als eingang_wertungen/<id>
+   {app, pfad, op, data, am, id, empfangen} ab. Nur der Rechner (dieser Vorleser auf der VM, Turnier entsperrt) sortiert sie ein,
+   höchstens einmal je Minute im Rechner-Takt:
+   - szenen_wertung/<id>: Gehört die Szene zu einem Strang hier, setzt er dieselben Chips wie am iPhone über die gewohnten Schalter
+     (plusUmschalten, mangelUmschalten, verpasstUmschalten, teuerUmschalten, neutralSzene); von dort laufen sie wie eine Wertung an
+     diesem Gerät ins Turnier. Die neuere Wertung gewinnt (Zeit ca bzw. am). Fehlt der Strang hier, wird das Dokument als Wertung eines
+     anderen Geräts in szenen_wertung gesichert, nur wenn es neuer ist.
+   - turnier_duelle/<id> (verschlüsselt): mit der Turnier-Passphrase entschlüsselt; je Block nur Wertungen über die Turnier-Funktionen
+     (bewerte, signal, abziehen, neutralisiere, gruppe), nie das Dokument selbst. Blöcke, die es hier nicht gibt, bleiben liegen.
+   - turnier_stellen, turnier_varianten, turnier_nachwirkung, turnier_schluessel und jedes Löschen im Turnier: Gesamtstände, nie übernommen.
+   Wertungspause an oder Turnier gesperrt: nichts wird einsortiert, die Einträge warten. Danach status „erledigt“ oder „uebersprungen“
+   mit Meldung; Fehler bleiben mit status „fehler“ liegen und werden alle 6 Stunden erneut versucht. */
+const WE_SAMMLUNG = "eingang_wertungen", WE_TAKT = 60000, WE_WIEDER = 6 * 3600000;
+const WE = { am: 0, laeuft: false, stand: null };
+function chipZeit(st, k){
+  let z = 0; const t = x => { const n = typeof x === "number" ? x : Date.parse(x || ""); if (n > z) z = n; };
+  t(((st.holoPlus || {})[k] || {}).am); t(((st.holoMaengel || {})[k] || {}).am);
+  const v = (st.holoVerpasst || {})[k]; if (v && typeof v === "object") t(v.am);
+  t((st.holoTeuer || {})[k]);
+  return z || 0;
+}
+function weSzenen(){
+  const m = new Map();
+  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+    if (!p || !p.holo || !Array.isArray(p.holo.szenen)) continue;
+    p.holo.szenen.forEach((sz, i) => m.set(wertKennung(st.id + "|" + zid + "#" + i), { st, zid, i }));
+  }
+  return m;
+}
+const weListe = l => [...new Set((Array.isArray(l) ? l : []).map(String))];
+const weUnterschied = (a, b) => a.filter(y => !b.includes(y)).concat(b.filter(y => !a.includes(y)));
+// Rückgabe null: warten (Turnier gesperrt)
+async function weSzene(x, ort){
+  const d = x.d.data || {}, wid = String(x.d.pfad).slice(WERT_SAMMLUNG.length + 1), weg = x.d.op === "delete";
+  if (!ort){
+    const ref = ARENA_DB.doc(WERT_SAMMLUNG + "/" + wid), alt = await ref.get(), da = chatDa(alt), a = da ? chatInhalt(alt) || {} : null;
+    if (weg){
+      if (da && (+a.am || 0) <= (+x.d.am || 0)){ await ref.delete(); delete WERT_STAND[wid]; delete WERT_TEIL[wid]; WERT_FREMD.delete(wid); return { status: "erledigt", meldung: "Strang nicht auf diesem Gerät: Wertung entfernt wie am iPhone" }; }
+      return { status: "erledigt", meldung: "Strang nicht auf diesem Gerät: nichts zu entfernen" };
+    }
+    if (da && (+a.am || 0) >= (+d.am || 0)) return { status: "erledigt", meldung: "Strang nicht auf diesem Gerät: gesicherte Wertung ist schon neuer" };
+    await ref.set(d); WERT_STAND[wid] = d.h || ""; WERT_TEIL[wid] = d.teil || ""; WERT_FREMD.set(wid, d);
+    return { status: "erledigt", meldung: "Strang nicht auf diesem Gerät: als Wertung eines anderen Geräts gesichert" };
+  }
+  const { st, zid, i } = ort, p = st.teile[zid], k = zid + "#" + i;
+  if (!weg && d.pause) return { status: "uebersprungen", meldung: "Szene lief am iPhone in der Wertungspause" };
+  if (!weg && d.teilAm && p.holo && p.holo.am && d.teilAm !== p.holo.am) return { status: "uebersprungen", meldung: "Die Bilder dieses Teils sind hier inzwischen neu" };
+  if (!T) return null;
+  const e = einheit(st, zid, i);
+  if (!e || e.key !== k) return { status: "uebersprungen", meldung: "Szene ist hier nicht wertbar (fehlerhaft, in der Pause gezeigt oder nur als ganzer Teil)" };
+  if (wertungZu(st, k)) return { status: "uebersprungen", meldung: "Szene ist hier in der Wertungspause gezeigt worden" };
+  const dort = +d.ca || +x.d.am || +d.am || 0, hier = chipZeit(st, k);
+  if (hier && hier >= dort) return { status: "erledigt", meldung: "Hier später gewertet: bleibt wie hier" };
+  const plusS = weg ? [] : weListe(d.plus), negS = weg ? [] : weListe(d.neg), vpS = !weg && !!d.verpasst, teS = !weg && !!d.teuer;
+  const plusI = weListe(((st.holoPlus || {})[k] || {}).gruende), negI = weListe(((st.holoMaengel || {})[k] || {}).gruende);
+  const trifft = HOLO.trifft; let n = 0;
+  try {
+    for (const id of weUnterschied(plusI, plusS)){ plusUmschalten(st, e, id); n++; }
+    for (const g of weUnterschied(negI, negS)){ mangelUmschalten(st, k, g); n++; }
+    if (vpS !== !!(st.holoVerpasst || {})[k]){ verpasstUmschalten(st, k); n++; }
+    if (teS !== !!(st.holoTeuer || {})[k]){ teuerUmschalten(st, k); n++; }
+    if (!weg && d.neutral && !plusS.length && !negS.length && !vpS && !(p.neutralSz || {})[i]){ neutralSzene(st, zid, i, true); if ((p.neutralSz || {})[i]) n++; }
+  } finally { HOLO.trifft = trifft; }
+  try { wertPlanen(); } catch(err){ /* Sicherung folgt im nächsten Takt */ }
+  return { status: "erledigt", meldung: n ? n + (n > 1 ? " Änderungen" : " Änderung") + " wie am iPhone übernommen" : "Stand wie am iPhone, nichts zu ändern" };
+}
+async function weDuell(x, key){
+  const did = String(x.d.pfad).split("/")[1];
+  if (x.d.op === "delete") return { status: "uebersprungen", meldung: "Löschen im Turnier wird vom iPhone nie übernommen" };
+  const h = x.d.data && x.d.data._k; if (!h) return { status: "fehler", meldung: "Turnier-Wertung ohne Verschlüsselung" };
+  let inc; try { inc = await tkAuf(key, h); } catch(err){ return { status: "fehler", meldung: "Ließ sich mit der Passphrase dieses Geräts nicht entschlüsseln" }; }
+  const d = T.zustand.duelle.get(did); if (!d) return { status: "fehler", meldung: "Dieses Duell gibt es hier nicht" };
+  let n = 0, fehlt = 0;
+  const zl = Array.isArray(inc && inc.zuege) ? inc.zuege : [];
+  for (let i = 0; i < zl.length; i++){
+    const zi = zl[i], z = (d.zuege || [])[i]; if (!zi) continue;
+    if (!z || z.seite !== zi.seite){ fehlt++; continue; }
+    const zug = { stelle: d.stelle, variante: zi.seite === "b" ? d.b : d.a, duell: d.id, index: i };
+    const wi = zi.bewertung, wh = z.bewertung;
+    if (wi && (!wh || (+wi.am || 0) > (+wh.am || 0))){
+      if (wi.nichts){ if (!(wh && wh.nichts)){ await T.bewerte(zug, "nichts", true); n++; } }
+      else {
+        const soll = Object.keys(wi.p || {}), ist = Object.keys((wh && wh.p) || {});
+        for (const id of ist.filter(y => !soll.includes(y))){ await T.bewerte(zug, id, false); n++; }
+        for (const id of soll.filter(y => !ist.includes(y))){ await T.bewerte(zug, id, true); n++; }
+        if (wh && wh.nichts && soll.length === 0){ await T.bewerte(zug, "nichts", false); n++; }
+      }
+    }
+    for (const s of (Array.isArray(zi.signale) ? zi.signale : [])){
+      if (!s || !s.id) continue;
+      const l = (z.signale || []).find(y => y && y.id === s.id);
+      if (!l || ((+s.am || 0) > (+l.am || 0) && (+l.p !== +s.p || (l.eigen || "") !== (s.eigen || "")))){ if (await T.signal(zug, Object.assign({ id: s.id, art: s.art, p: s.p }, s.eigen ? { eigen: s.eigen } : {}))) n++; }
+    }
+    for (const a of (Array.isArray(zi.abzuege) ? zi.abzuege : [])){
+      if (!a || !a.id) continue;
+      const l = (z.abzuege || []).find(y => y && y.id === a.id);
+      if (!l){ await T.abziehen(zug, { id: a.id, grund: a.grund, gewicht: a.p, impulse: a.impulse, wer: a.wer, schliessen: false }); n++; }
+      if (a.neutral && !(l && l.neutral)){ if (await T.neutralisiere(zug, a.id, a.neutral)) n++; }
+    }
+    if (zi.gruppe && zi.gruppe !== z.gruppe){ if (await T.gruppe(zug, zi.gruppe)) n++; }
+  }
+  if (fehlt && !n) return { status: "fehler", meldung: fehlt + (fehlt > 1 ? " Blöcke gibt" : " Block gibt") + " es hier nicht" };
+  return { status: "erledigt", meldung: (n ? n + (n > 1 ? " Wertungen" : " Wertung") + " ins Turnier übernommen" : "Stand wie hier, nichts zu ändern") + (fehlt ? " · " + fehlt + (fehlt > 1 ? " Blöcke" : " Block") + " hier nicht vorhanden" : "") };
+}
+async function wertEingangNehmen(){
+  if (!istRechner() || !ARENA_DB || WE.laeuft || Date.now() - WE.am < WE_TAKT) return;
+  WE.am = Date.now(); WE.laeuft = true;
+  const stand = { am: Date.now(), offen: 0, eingeordnet: 0, fehler: 0, grund: "" };
+  try {
+    const snap = await ARENA_DB.collection(WE_SAMMLUNG).get();
+    const alle = (snap.docs || []).filter(chatDa).map(d => ({ id: d.id, d: chatInhalt(d) || {} }));
+    stand.eingeordnet = alle.filter(x => x.d.status === "erledigt" || x.d.status === "uebersprungen").length;
+    stand.fehler = alle.filter(x => x.d.status === "fehler").length;
+    const l = alle.filter(x => !x.d.status || x.d.status === "neu" || (x.d.status === "fehler" && Date.now() - (+x.d.versuchtAm || 0) > WE_WIEDER))
+      .sort((a, b) => (+a.d.am || 0) - (+b.d.am || 0));
+    stand.offen = l.filter(x => x.d.status !== "fehler").length;
+    if (!l.length) return;
+    if (wpAn()){ stand.grund = "Wertungspause"; return; }
+    let key = null, orte = null;
+    for (const x of l){
+      if (entladen()) break;
+      const pfad = String(x.d.pfad || ""), warFehler = x.d.status === "fehler"; let r = null;
+      try {
+        if (x.d.app && x.d.app !== "vorleser") r = { status: "fehler", meldung: "Gehört nicht zum Vorleser" };
+        else if (pfad.startsWith(WERT_SAMMLUNG + "/")){
+          if (!orte) orte = weSzenen();
+          r = await weSzene(x, orte.get(pfad.slice(WERT_SAMMLUNG.length + 1)) || null);
+          if (!r){ stand.grund = "Turnier gesperrt: Passphrase hier eingeben"; continue; }
+        } else if (/^turnier_duelle\//.test(pfad)){
+          if (!T || !T.zustand || !T.zustand.geladen){ stand.grund = "Turnier gesperrt: Passphrase hier eingeben"; continue; }
+          if (!key) key = await tkBeschaffen(false);
+          if (!key){ stand.grund = "Turnier-Schlüssel hier nicht gemerkt"; continue; }
+          r = await weDuell(x, key);
+        } else if (/^turnier_/.test(pfad)) r = { status: "uebersprungen", meldung: "Gesamtstand des Turniers: vom iPhone nie übernommen, damit hier nichts überschrieben wird" };
+        else r = { status: "fehler", meldung: "Unbekannter Pfad: " + pfad.slice(0, 80) };
+      } catch(err){ r = { status: "fehler", meldung: "Fehler beim Einsortieren: " + String((err && (err.message || err.code)) || err).slice(0, 160) }; }
+      try { await ARENA_DB.doc(WE_SAMMLUNG + "/" + x.id).set(Object.assign({}, x.d, { status: r.status, meldung: r.meldung, versuchtAm: Date.now(), geraet: chatGeraet() }, r.status !== "fehler" ? { eingeordnetAm: Date.now() } : {})); }
+      catch(err){ continue; }
+      if (!warFehler) stand.offen--; else stand.fehler--;
+      if (r.status === "fehler") stand.fehler++; else stand.eingeordnet++;
+      await new Promise(ok => setTimeout(ok, 150));
+    }
+  } catch(err){ stand.grund = stand.grund || "Eingangsfach nicht lesbar"; }
+  finally { WE.laeuft = false; WE.stand = stand; }
+}
+function weZeile(){
+  const s = WE.stand; if (!s || !(s.offen || s.eingeordnet || s.fehler)) return "";
+  return `<span class="rz ${s.offen || s.fehler ? "warn" : "ok"}">📥 Wertungen vom iPhone: ${s.eingeordnet} eingeordnet${s.offen ? " · " + s.offen + " warten" + (s.grund ? " (" + esc(s.grund) + ")" : "") : ""}${s.fehler ? " · ⚠ " + s.fehler + " mit Fehler (eingang_wertungen)" : ""}</span>`;
+}
+
 /* ---- Rechner: Lebenszeichen, Eingang übernehmen, Fortschritt melden, Foto-Auftrag ablegen, Paket hochladen ---- */
 async function rechnerLeben(){
   if (!istRechner() || Date.now() - CHAT.lebenAm < 60000) return;
@@ -12449,7 +12613,7 @@ async function rechnerLeben(){
   if (S.engine !== "st") warn.push("Stimme Supertonic ist hier aus: ohne sie wird kein Ton vorab gerechnet");
   if (!SAMPLE || sampleBlocked) warn.push("Claude-Zugang der App fehlt: kein Text, keine Bilder");
   if (typeof T === "undefined" || !T) warn.push("Turnier gesperrt: Passphrase im Vorleser eingeben");
-  const doc = { am: Date.now(), geraet: chatGeraet(), arbeit, warnung: warn.join(" · ") };
+  const doc = Object.assign({ am: Date.now(), geraet: chatGeraet(), arbeit, warnung: warn.join(" · ") }, WE.stand ? { wertEingang: { offen: WE.stand.offen, eingeordnet: WE.stand.eingeordnet, fehler: WE.stand.fehler, grund: WE.stand.grund, am: WE.stand.am } } : {});
   try { await ARENA_DB.doc("rechner/haupt").set(doc); CHAT.rechner = doc; } catch(e){ CHAT.lebenAm = 0; }
 }
 async function eingangSchreiben(eid, felder){
@@ -12870,6 +13034,7 @@ async function chatTakt(){
     if (window.HOER) await vmAutoHolen();
     if (istRechner()){
       await rechnerLeben(); await eingangNehmen(); await rechnerFortschritt();
+      try { await wertEingangNehmen(); } catch(e){ /* nächster Takt */ }   // 14.12.2026: Wertungen vom iPhone
       if (document.visibilityState === "hidden") try { await fotoAuftraegeHolen(); } catch(e){ /* nächster Takt */ }   // sonst holt die App Fotos nur im sichtbaren Tab
     }
   } catch(e){ /* nächster Takt */ } finally { CHAT.taktLaeuft = false; chatAnzeigen(); }
@@ -12903,7 +13068,7 @@ function rechnerZeile(){
     const frisch = Date.now() - r.am < CHAT_FRISCH, wer = r.geraet === chatGeraet() ? "dieses Gerät" : "VM";
     txt = `<span class="rz ${frisch ? "ok" : "warn"}">${frisch ? "●" : "⚠"} Rechner (${esc(wer)}) ${frisch ? "aktiv" : "zuletzt aktiv"} · ${esc(chatVor(r.am))}${r.arbeit ? " · " + r.arbeit + " Strang" + (r.arbeit > 1 ? "e" : "") + " in Arbeit" : ""}${frisch ? "" : " – Vorleser auf der VM öffnen"}</span>${r.warnung ? `<span class="rz warn">⚠ ${esc(r.warnung)}</span>` : ""}`;
   }
-  return `<div class="chat-rechner">${txt}${ich || istMobil() ? (ich ? schalter : "") : schalter}</div>`;
+  return `<div class="chat-rechner">${txt}${ich ? weZeile() : ""}${ich || istMobil() ? (ich ? schalter : "") : schalter}</div>`;
 }
 const CHAT_SCHRITTE = [["eingang", "Eingang"], ["text", "Text"], ["fotos", "Fotos"], ["bilder", "Bilder+Ton"], ["bereit", "Überall"]];
 function chatSchrittHtml(d){
@@ -12963,7 +13128,7 @@ function chatPill(st){ const g = geholtVon(st); return g || (st && st.chat) ? ` 
 // hebt diese feste Pause auf diesem Gerät auf (gemerkt in vorleser_chat_wertung); dazu startet er das Turnier, nötigenfalls mit der Passphrase.
 const CHAT_WERTUNG_KEY = "vorleser_chat_wertung";
 function chatWertungFrei(){ try { return localStorage.getItem(CHAT_WERTUNG_KEY) === "1"; } catch(e){ return false; } }
-function chatOhneWertung(){ try { const st = curStrand(); return !!(st && geholtVon(st) && istMobil() && !chatWertungFrei()); } catch(e){ return false; } }
+function chatOhneWertung(){ if (window.HOER) return false; try { const st = curStrand(); return !!(st && geholtVon(st) && istMobil() && !chatWertungFrei()); } catch(e){ return false; } }
 function chatAnzeigen(){
   try {
     if (VIEW.sid) return;
@@ -13040,6 +13205,27 @@ if (window.HOER){
   const pillSetzen = () => { try { HOER.pill(".mast-r"); const u = document.getElementById("mastSub"); if (u) u.textContent = "Fertige Stränge hören – auch ohne Netz"; } catch(e){} };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", pillSetzen); else pillSetzen();
 }
+
+/* 14.12.2026 (P16): Einmalig die Pause-Vermerke aufheben, die die feste Pause geholter Stränge in der App gesetzt hat; sonst blieben
+   schon gehörte Szenen beim erneuten Hören ohne Wertungsknöpfe. Nur, wenn die echte ⏸ Wertungspause aus ist; danach nie wieder. */
+(function vmPauseVermerkeAufheben(){
+  const K = "vorleser_app_pause_frei";
+  try { if (!window.HOER || localStorage.getItem(K) === "1") return; } catch(e){ return; }
+  try {
+    if (WP && WP.an) return;
+    let n = 0;
+    for (const st of Object.values(S.straenge || {})){
+      if (!geholtVon(st)) continue;
+      for (const p of Object.values(st.teile || {})){
+        if (!p) continue;
+        if (p.pause){ delete p.pause; n++; }
+        for (const sz of ((p.holo && p.holo.szenen) || [])) if (sz && sz.pause){ delete sz.pause; n++; }
+      }
+    }
+    if (n) save(true);
+    localStorage.setItem(K, "1");
+  } catch(e){ /* beim nächsten Start erneut */ }
+})();
 document.addEventListener("click", async ev => {
   const t = ev.target && ev.target.closest ? ev.target.closest("[data-chatholen],[data-chatloeschfrage],[data-chatloeschen],[data-chatloeschnein],[data-rechner],[data-open-chat],#chatStart,#chatKopie,[data-chatlink]") : null; if (!t) return;
   if (t.dataset.chatlink){ setTimeout(() => { VIEW.chatWahl = null; VIEW.msg = "💬 Neuer Chat geöffnet? Dort Opus wählen, den Strang unter den Auftrag einfügen und senden. Öffnet sich nichts, tipp noch einmal auf „💬 Per Chat auf alle Geräte“ und dann auf „📋 Kopieren“."; VIEW.msgKind = "ok"; try { renderList(); } catch(e){} }, 1500); return; }   // Link öffnet den Chat
