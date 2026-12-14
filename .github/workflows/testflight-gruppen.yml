@@ -112,7 +112,24 @@ jobs:
                       r = requests.post(f"{api}/betaGroups/{gruppen_ids[n]}/relationships/betaTesters", headers=kopf(),
                                         json={"data": [{"type": "betaTesters", "id": vorhanden[0]["id"]}]}, timeout=30)
                       print(f"{n}: vorhandenen Tester hinzufügen:", r.status_code, "ok" if r.status_code in (200, 201, 204) else " ".join(r.text.split())[:300])
+                      if r.status_code not in (200, 201, 204):
+                          # Weg 2: von der Tester-Seite aus (ändert seine anderen Gruppen nicht)
+                          r = requests.post(f"{api}/betaTesters/{vorhanden[0]['id']}/relationships/betaGroups", headers=kopf(),
+                                            json={"data": [{"type": "betaGroups", "id": gruppen_ids[n]}]}, timeout=30)
+                          print(f"{n}: über den Tester hinzufügen:", r.status_code, "ok" if r.status_code in (200, 201, 204) else " ".join(r.text.split())[:300])
+                      if r.status_code not in (200, 201, 204):
+                          # Weg 3: Einladung mit derselben Adresse nur für diese Gruppe (legt nichts neu an, wenn er schon existiert)
+                          d1 = {"data": {"type": "betaTesters", "attributes": {"email": tester, "firstName": vor, "lastName": nach},
+                                         "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": gruppen_ids[n]}]}}}}
+                          r = requests.post(f"{api}/betaTesters", headers=kopf(), json=d1, timeout=30)
+                          print(f"{n}: Einladung nur für diese Gruppe:", r.status_code, "ok" if r.status_code in (200, 201, 204) else " ".join(r.text.split())[:300])
                       if r.status_code not in (200, 201, 204): rest.append(n)
+                  # Kontrolle: wirklich in der Gruppe?
+                  for n in [x for x in fehlt if x not in rest]:
+                      r = requests.get(f"{api}/betaGroups/{gruppen_ids[n]}/betaTesters", headers=kopf(), params={"limit": 200}, timeout=30)
+                      drin = any(t["attributes"].get("email", "").lower() == tester.lower() for t in r.json().get("data", []))
+                      print(f"{n}: Kontrolle Tester in Gruppe Intern: {'ja' if drin else 'nein'} ({time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())})")
+                      if not drin: rest.append(n)
                   fehlt = rest
               if fehlt and vorhanden and os.environ.get("NEU") == "true" and set(wahl) != set(alle):
                   print("neu_anlegen nur mit allen vier Apps erlaubt (sonst verliert er die anderen Gruppen)"); fehler += 1
