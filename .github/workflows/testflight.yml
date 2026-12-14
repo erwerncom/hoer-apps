@@ -1,0 +1,216 @@
+# Baut Vorleser, Reiseführer und Notizbuch für das iPhone und lädt sie direkt zu App Store Connect (TestFlight) hoch.
+# Tutor-Schritt D1.t4. Nur von Hand startbar (kein Start bei jedem Push).
+# Schlüssel aus den Secrets ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8; er wird nie ausgegeben und am Ende gelöscht.
+name: TestFlight hochladen
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TEAM_ID: 4U7B9W2632
+  MARKETING_VERSION: "1.0"
+  BUILD_NUMMER: ${{ github.run_number }}
+
+jobs:
+  hochladen:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [vorleser, reisefuehrer, notizbuch]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Neuestes Xcode wählen (Apple verlangt für Uploads das aktuelle iOS-SDK)
+        run: |
+          echo "Installiert:"; ls -d /Applications/Xcode*.app
+          NEU=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|release_candidate|_rc' \
+                | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -1 | cut -d' ' -f2)
+          echo "Gewählt: $NEU"
+          sudo xcode-select -s "$NEU/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS-SDK: $SDK"
+          if [ "${SDK%%.*}" -lt 26 ]; then echo "➡ iOS-SDK $SDK ist zu alt für App-Store-Uploads (mindestens 26 nötig)"; exit 1; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: Abhängigkeiten
+        working-directory: ${{ matrix.app }}
+        run: npm ci --no-audit --no-fund
+
+      - name: iOS-Projekt anlegen
+        working-directory: ${{ matrix.app }}
+        run: npx cap add ios
+
+      - name: Symbol und Startbild einsetzen
+        run: python3 werkzeug/symbole-einbauen.py ${{ matrix.app }}
+
+      - name: Ton im Hintergrund erlauben
+        if: matrix.app != 'notizbuch'
+        working-directory: ${{ matrix.app }}
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" ios/App/App/Info.plist
+
+      - name: Statusleiste mit heller Schrift (roter Kopf im Reiseführer)
+        if: matrix.app == 'reisefuehrer'
+        working-directory: ${{ matrix.app }}
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :UIViewControllerBasedStatusBarAppearance false" $P || /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" $P
+          /usr/libexec/PlistBuddy -c "Set :UIStatusBarStyle UIStatusBarStyleLightContent" $P || /usr/libexec/PlistBuddy -c "Add :UIStatusBarStyle string UIStatusBarStyleLightContent" $P
+
+      - name: Web-Teil übernehmen (cap sync)
+        working-directory: ${{ matrix.app }}
+        run: npx cap sync ios
+
+      - name: Version, Build-Nummer, Verschlüsselung und Bundle-ID setzen
+        working-directory: ${{ matrix.app }}
+        run: |
+          P=ios/App/App/Info.plist
+          setze() { /usr/libexec/PlistBuddy -c "Set :$1 $3" $P 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" $P; }
+          setze CFBundleShortVersionString string "$MARKETING_VERSION"
+          setze CFBundleVersion string "$BUILD_NUMMER"
+          setze ITSAppUsesNonExemptEncryption bool false
+          ID=$(python3 -c "import json;print(json.load(open('capacitor.config.json'))['appId'])")
+          echo "BUNDLE_ID=$ID" >> $GITHUB_ENV
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E "s/PRODUCT_BUNDLE_IDENTIFIER = [^;]+;/PRODUCT_BUNDLE_IDENTIFIER = $ID;/" $PBX
+          sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $MARKETING_VERSION;/; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = $BUILD_NUMMER;/" $PBX
+          echo "Bundle-ID $ID, Version $MARKETING_VERSION ($BUILD_NUMMER)"
+          grep -E "PRODUCT_BUNDLE_IDENTIFIER|MARKETING_VERSION|CURRENT_PROJECT_VERSION" $PBX | sort -u
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :ITSAppUsesNonExemptEncryption" $P
+
+      - name: Schlüssel ablegen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p ~/private_keys
+          KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          printf '%s\n' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$KID.p8
+          chmod 600 ~/private_keys/AuthKey_$KID.p8
+          grep -q "BEGIN PRIVATE KEY" ~/private_keys/AuthKey_$KID.p8 || { echo "➡ ASC_KEY_P8 ist keine .p8-Datei"; exit 1; }
+          echo "Schlüssel abgelegt (Inhalt wird nicht ausgegeben)."
+
+      - name: Archiv bauen (automatisch signiert)
+        working-directory: ${{ matrix.app }}/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ISS=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$KID.p8 \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=$TEAM_ID \
+            archive | tee ../../../archiv-${{ matrix.app }}.log | grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)|Signing Identity|Provisioning Profile" | tail -n 60
+
+      - name: Exportieren und zu App Store Connect hochladen
+        working-directory: ${{ matrix.app }}/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ISS=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$KID.p8 \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            | tee ../../../export-${{ matrix.app }}.log | tail -n 60
+          echo "✓ ${{ matrix.app }} ($BUNDLE_ID) Version $MARKETING_VERSION ($BUILD_NUMMER) hochgeladen"
+
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -rf ~/private_keys
+
+      - name: Protokolle ablegen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testflight-${{ matrix.app }}
+          path: |
+            archiv-${{ matrix.app }}.log
+            export-${{ matrix.app }}.log
+          if-no-files-found: ignore
+
+  pruefen:
+    needs: hochladen
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Werkzeuge
+        run: pip install --quiet pyjwt cryptography requests
+
+      - name: Builds in TestFlight prüfen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 - <<'PY'
+          import os, time, jwt, requests
+          def kopf():
+              j = int(time.time())
+              t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"].strip(), "iat": j, "exp": j + 900, "aud": "appstoreconnect-v1"},
+                             os.environ["ASC_KEY_P8"].strip(), algorithm="ES256",
+                             headers={"kid": os.environ["ASC_KEY_ID"].strip(), "typ": "JWT"})
+              return {"Authorization": "Bearer " + t}
+          api = "https://api.appstoreconnect.apple.com/v1"
+          nummer = os.environ["BUILD_NUMMER"]
+          ids = {"vorleser": "de.hoerapps.vorleser", "reisefuehrer": "de.hoerapps.reisefuehrer", "notizbuch": "de.hoerapps.notizbuch"}
+          apps = {}
+          for name, bid in ids.items():
+              r = requests.get(f"{api}/apps", headers=kopf(), params={"filter[bundleId]": bid}, timeout=30)
+              d = r.json().get("data", []) if r.status_code == 200 else []
+              apps[name] = d[0]["id"] if d else None
+              if not d: print(f"{name}: App-Eintrag nicht gefunden ({r.status_code})")
+          ende = time.time() + 20 * 60
+          stand = {}
+          while True:
+              for name, aid in apps.items():
+                  if not aid: continue
+                  r = requests.get(f"{api}/builds", headers=kopf(), params={"filter[app]": aid, "filter[version]": nummer, "limit": 5}, timeout=30)
+                  d = r.json().get("data", []) if r.status_code == 200 else []
+                  stand[name] = d[0]["attributes"].get("processingState") if d else "noch nicht sichtbar"
+              print(time.strftime("%H:%M:%S"), " | ".join(f"{k}: {v}" for k, v in stand.items()), flush=True)
+              offen = [v for v in stand.values() if v in ("noch nicht sichtbar", "PROCESSING")]
+              if not offen or time.time() > ende: break
+              time.sleep(60)
+          print("ERGEBNIS Build", nummer, "|", " | ".join(f"{k}: {v}" for k, v in stand.items()))
+          PY
