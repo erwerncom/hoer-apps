@@ -1,0 +1,72 @@
+# Prüft einen Build in App Store Connect: Verarbeitung (VALID), Freigabe für interne Tester und Gruppe „Intern“.
+# Ändert nichts. Schlüssel aus den Secrets (wie testflight.yml); er wird nie ausgegeben.
+name: TestFlight-Build prüfen
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App (vorleser, reisefuehrer, notizbuch, tonpaar)"
+        required: true
+        default: vorleser
+      build:
+        description: "Build-Nummer"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Werkzeuge
+        run: pip install --quiet pyjwt cryptography requests
+
+      - name: Build prüfen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APP: ${{ inputs.app }}
+          NUMMER: ${{ inputs.build }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, time, jwt, requests
+          def kopf():
+              j = int(time.time())
+              t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"].strip(), "iat": j, "exp": j + 900, "aud": "appstoreconnect-v1"},
+                             os.environ["ASC_KEY_P8"].strip(), algorithm="ES256",
+                             headers={"kid": os.environ["ASC_KEY_ID"].strip(), "typ": "JWT"})
+              return {"Authorization": "Bearer " + t}
+          api = "https://api.appstoreconnect.apple.com/v1"
+          ids = {"vorleser": "de.hoerapps.vorleser", "reisefuehrer": "de.hoerapps.reisefuehrer", "notizbuch": "de.hoerapps.notizbuch", "tonpaar": "de.tonpaar.app"}
+          name, nummer = os.environ["APP"], os.environ["NUMMER"]
+          d = requests.get(f"{api}/apps", headers=kopf(), params={"filter[bundleId]": ids[name]}, timeout=30).json().get("data", [])
+          if not d: print("➡ App nicht gefunden"); sys.exit(1)
+          app = d[0]["id"]
+          ende = time.time() + 20 * 60
+          while True:
+              b = requests.get(f"{api}/builds", headers=kopf(), params={"filter[app]": app, "filter[version]": nummer, "include": "buildBetaDetail", "limit": 5}, timeout=30).json()
+              bs = b.get("data", [])
+              stand = bs[0]["attributes"].get("processingState") if bs else "noch nicht sichtbar"
+              print(time.strftime("%H:%M:%S"), name, "Build", nummer, stand, flush=True)
+              if stand not in ("noch nicht sichtbar", "PROCESSING") or time.time() > ende: break
+              time.sleep(60)
+          if not bs: print("➡ Build nicht gefunden"); sys.exit(1)
+          bid, at = bs[0]["id"], bs[0]["attributes"]
+          det = [x for x in b.get("included", []) if x["type"] == "buildBetaDetails"]
+          intern = det[0]["attributes"].get("internalBuildState") if det else None
+          print("ERGEBNIS Verarbeitung:", at.get("processingState"), "| abgelaufen:", at.get("expired"), "| hochgeladen:", at.get("uploadedDate"))
+          print("ERGEBNIS interne Tester:", intern)
+          gr = [g for g in requests.get(f"{api}/apps/{app}/betaGroups", headers=kopf(), params={"limit": 50}, timeout=30).json().get("data", [])
+                if g["attributes"]["name"] == "Intern"]
+          if not gr: print("➡ Gruppe Intern fehlt"); sys.exit(1)
+          ga = gr[0]["attributes"]
+          drin = any(x["id"] == bid for x in requests.get(f"{api}/betaGroups/{gr[0]['id']}/builds", headers=kopf(), params={"limit": 200}, timeout=30).json().get("data", []))
+          print("ERGEBNIS Gruppe Intern: intern", ga.get("isInternalGroup"), "| Zugriff auf alle Builds", ga.get("hasAccessToAllBuilds"), "| Build ausdrücklich zugeordnet", drin)
+          ok = at.get("processingState") == "VALID" and not at.get("expired") and (drin or ga.get("hasAccessToAllBuilds")) and intern in ("IN_BETA_TESTING", "READY_FOR_BETA_TESTING", None)
+          print("ERGEBNIS", "ok: Build liegt in der Gruppe Intern" if ok else "➡ nicht ok")
+          sys.exit(0 if ok else 1)
+          PY
