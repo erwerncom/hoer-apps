@@ -7,6 +7,11 @@ Aufruf (im Ablauf tonpaar-store.yml):
 Schlüssel aus den Umgebungsvariablen ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (werden nie ausgegeben).
 Kontakt aus KONTAKT_VORNAME, KONTAKT_NACHNAME, KONTAKT_EMAIL (Eingaben des Ablaufs, nicht im Repo).
 --trocken: nur Texte und Bilder lesen und prüfen, keine Schnittstelle.
+--warte-telefon <minuten>: nur prüfen, ob in den Angaben für die Prüfung ein Telefon steht; alle 10 Minuten
+  erneut, höchstens <minuten>; Ende 0 = Telefon steht, 3 = nach der Frist noch keins.
+Vorhandener Kontakt der Prüfung wird nie überschrieben (nur Notiz und „Anmeldung nicht nötig“).
+Verfügbarkeit: eine vorhandene bleibt, wie sie ist (China ist bewusst ausgenommen); nur wenn noch keine
+besteht, werden alle Länder außer OHNE_LAENDER angelegt.
 Am Ende ein Stand (STAND …) mit allem, was gesetzt ist und was fehlt.
 """
 import argparse
@@ -21,7 +26,8 @@ API = "https://api.appstoreconnect.apple.com"
 DATENSCHUTZ = "https://schrauberbits.github.io/tonpaar/datenschutz.html"
 SUPPORT = "https://schrauberbits.github.io/tonpaar/"
 UNTERTITEL = {"de-DE": "Tägliches Hörrätsel", "en-US": "Daily ear puzzle"}
-BILDER = ["04-frage-stufe1", "07-aufloesung-tonlinie", "06-tonlinie-teilweise", "09-start-fertig", "08-ergebnis", "10-statistik"]
+BILDER = ["07-aufloesung-tonlinie", "06-tonlinie-teilweise", "08-ergebnis", "04-frage-stufe1", "10-statistik"]  # Reihenfolge des Nutzers vom 14.12.2026, 09 entfällt
+OHNE_LAENDER = {"CHN"}   # China (Festland) auf Wunsch des Nutzers seit 14.12.2026 nicht verfügbar
 ANZEIGE = "APP_IPHONE_67"   # 6,9-Zoll-Bilder (1320x2868) gehören in diese Größe
 fehler = []
 stand = {}
@@ -77,6 +83,8 @@ def bilder(ordner):
         w, h = int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
         if (w, h) != (1320, 2868):
             fehler.append(f"Bild {p}: {w}x{h} statt 1320x2868")
+        if b[25] != 2:
+            fehler.append(f"Bild {p}: Farbtyp {b[25]} statt 2 (RGB ohne Alphakanal)")
         liste.append((n + ".png", b))
     if len({hashlib.sha256(b).hexdigest() for _, b in liste}) != len(liste):
         fehler.append(f"Bilder in {ordner}: nicht alle verschieden")
@@ -122,7 +130,10 @@ def main():
     a.add_argument("--bilder-en", required=True)
     a.add_argument("--build", default="")
     a.add_argument("--trocken", action="store_true")
+    a.add_argument("--warte-telefon", type=int, default=0)
     o = a.parse_args()
+    if o.warte_telefon:
+        sys.exit(warte_telefon(o.app, o.warte_telefon))
 
     tx, copyright_, notiz = texte(o.texte)
     bl = {"de-DE": bilder(o.bilder_de), "en-US": bilder(o.bilder_en)}
@@ -232,7 +243,7 @@ def main():
         if loc in ctx.get("vlocs", {}):
             schritt(f"d) Bildschirmfotos 6,9 Zoll {loc} ({len(bl[loc])})", lambda loc=loc: screenshots(loc))
 
-    # e) Angaben für die Prüfung (ohne Telefon)
+    # e) Angaben für die Prüfung: vorhandenen Kontakt nie überschreiben
     def review():
         attr = {"contactFirstName": os.environ["KONTAKT_VORNAME"], "contactLastName": os.environ["KONTAKT_NACHNAME"],
                 "contactEmail": os.environ["KONTAKT_EMAIL"], "notes": notiz, "demoAccountRequired": False}
@@ -241,13 +252,15 @@ def main():
         except RuntimeError:
             d = None
         if d:
-            anfrage("PATCH", f"/v1/appStoreReviewDetails/{d['id']}", json={"data": {"type": "appStoreReviewDetails", "id": d["id"], "attributes": attr}})
+            # Kontakt (Name, E-Mail, Telefon) bleibt, wie er in App Store Connect steht
+            nur = {"notes": notiz, "demoAccountRequired": False}
+            anfrage("PATCH", f"/v1/appStoreReviewDetails/{d['id']}", json={"data": {"type": "appStoreReviewDetails", "id": d["id"], "attributes": nur}})
         else:
             anfrage("POST", "/v1/appStoreReviewDetails", json={"data": {"type": "appStoreReviewDetails", "attributes": attr,
                     "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
-    schritt("e) Angaben für die Prüfung (ohne Telefon)", review)
+    schritt("e) Angaben für die Prüfung (Notiz, keine Anmeldung; Kontakt bleibt)", review)
 
-    # f) Preis kostenlos und Verfügbarkeit alle Länder
+    # f) Preis kostenlos und Verfügbarkeit (vorhandene bleibt, China ausgenommen)
     def preis():
         pps = anfrage("GET", f"/v1/apps/{app}/appPricePoints?filter[territory]=USA&limit=200")["data"]
         frei = [p for p in pps if float(p["attributes"].get("customerPrice") or 0) == 0.0]
@@ -274,18 +287,17 @@ def main():
         except RuntimeError:
             vorhanden = None
         if vorhanden:
-            # vorhandene Verfügbarkeit: jedes Gebiet auf verfügbar setzen
-            ta, url = [], f"/v2/appAvailabilities/{vorhanden['id']}/territoryAvailabilities?limit=200"
+            # vorhandene Verfügbarkeit bleibt unverändert (der Nutzer hat China abgewählt); nur lesen
+            ta, url = [], f"/v2/appAvailabilities/{vorhanden['id']}/territoryAvailabilities?limit=200&include=territory"
             while url:
                 r = anfrage("GET", url)
                 ta += r["data"]
                 url = r.get("links", {}).get("next")
-            for t in ta:
-                if not t["attributes"].get("available"):
-                    anfrage("PATCH", f"/v1/territoryAvailabilities/{t['id']}",
-                            json={"data": {"type": "territoryAvailabilities", "id": t["id"], "attributes": {"available": True}}})
-            ctx["laender"] = len(ta)
+            ctx["laender"] = sum(1 for t in ta if t["attributes"].get("available"))
+            ctx["nichtVerfuegbar"] = sorted((t["relationships"].get("territory", {}).get("data") or {}).get("id") or t["id"]
+                                            for t in ta if not t["attributes"].get("available"))
             return
+        gebiete = [g for g in gebiete if g not in OHNE_LAENDER]
         inc = [{"type": "territoryAvailabilities", "id": f"${{t{i}}}", "attributes": {"available": True},
                 "relationships": {"territory": {"data": {"type": "territories", "id": g}}}} for i, g in enumerate(gebiete)]
         anfrage("POST", "/v2/appAvailabilities", json={"data": {"type": "appAvailabilities",
@@ -294,8 +306,27 @@ def main():
                                   "territoryAvailabilities": {"data": [{"type": x["type"], "id": x["id"]} for x in inc]}}},
                 "included": inc})
         ctx["laender"] = len(gebiete)
-    schritt("f) Verfügbarkeit alle Länder", verfuegbar)
+    schritt("f) Verfügbarkeit (vorhandene bleibt, ohne China)", verfuegbar)
     ende(ctx, app)
+
+
+def warte_telefon(app, minuten):
+    """Prüft, ob in den Angaben für die Prüfung der Version 1.0 ein Telefon steht (Wert wird nie ausgegeben)."""
+    bis = time.time() + minuten * 60
+    while True:
+        try:
+            vs = anfrage("GET", f"/v1/apps/{app}/appStoreVersions?filter[platform]=IOS&filter[versionString]=1.0")["data"]
+            d = anfrage("GET", f"/v1/appStoreVersions/{vs[0]['id']}/appStoreReviewDetail").get("data") if vs else None
+            tel = bool(d and (d.get("attributes") or {}).get("contactPhone"))
+        except RuntimeError as e:
+            print("Prüfung des Telefons:", e); tel = False
+        print(time.strftime("%H:%M:%S"), "Telefon in den Angaben für die Prüfung:", "steht" if tel else "fehlt noch", flush=True)
+        if tel:
+            return 0
+        if time.time() + 600 > bis + 1:
+            print("➡ Nach", minuten, "Minuten noch kein Telefon: Store-Seite nicht geändert")
+            return 3
+        time.sleep(600)
 
 
 def ende(ctx=None, app=None):
@@ -345,7 +376,7 @@ def ende(ctx=None, app=None):
             try:
                 av = anfrage("GET", f"/v1/apps/{app}/appAvailabilityV2").get("data") or {}
                 stand["verfuegbarkeit"] = {"neueLaender": av.get("attributes", {}).get("availableInNewTerritories"),
-                                           "laender": ctx.get("laender")}
+                                           "laender": ctx.get("laender"), "nichtVerfuegbar": ctx.get("nichtVerfuegbar")}
             except RuntimeError as e:
                 stand["verfuegbarkeit"] = str(e)
         schritt("g) Stand auslesen", lesen)

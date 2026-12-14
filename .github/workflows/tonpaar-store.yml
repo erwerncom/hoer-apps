@@ -1,7 +1,9 @@
 # Trägt die Store-Seite von Tonpaar (de.tonpaar.app, App-ID 6847255069) per App Store Connect API ein.
 # Reicht NICHT zur Prüfung ein. Schlüssel aus den Secrets (wie testflight.yml); er wird nie ausgegeben.
 # Bilder aus zwei Läufen von tonpaar.yml (ziel simulator, sprache de bzw. en), die die sha-Prüfung bestanden haben.
-# Kontaktdaten nur als Eingabe, nicht im Repo. Telefon bleibt leer (trägt der Nutzer ein).
+# Kontaktdaten nur als Eingabe, nicht im Repo; ein vorhandener Kontakt in App Store Connect wird nie überschrieben.
+# Eingetragen wird erst, wenn in den Angaben für die Prüfung ein Telefon steht (trägt der Nutzer ein):
+# Prüfung alle 10 Minuten, höchstens warte_minuten. Verfügbarkeit bleibt, wie sie ist (China ausgenommen).
 name: Tonpaar Store-Seite eintragen
 
 on:
@@ -26,6 +28,10 @@ on:
       email:
         description: "Kontakt für die Prüfung: E-Mail"
         required: true
+      warte_minuten:
+        description: "Höchstens so lange auf das Telefon in den Angaben für die Prüfung warten (Minuten)"
+        required: false
+        default: "60"
 
 permissions:
   contents: read
@@ -34,7 +40,7 @@ permissions:
 jobs:
   store:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
@@ -58,6 +64,13 @@ jobs:
 
       - name: Texte und Bilder prüfen (ohne Schnittstelle)
         run: python3 werkzeug/tonpaar-store.py --app 6847255069 --texte tonpaar/store --bilder-de bilder-de/bilder/light --bilder-en bilder-en/bilder/light --trocken
+
+      - name: Auf das Telefon in den Angaben für die Prüfung warten (alle 10 Minuten)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 werkzeug/tonpaar-store.py --app 6847255069 --texte tonpaar/store --bilder-de bilder-de/bilder/light --bilder-en bilder-en/bilder/light --warte-telefon "${{ inputs.warte_minuten || '60' }}"
 
       - name: Store-Seite eintragen (nicht einreichen) und Stand auslesen
         env:

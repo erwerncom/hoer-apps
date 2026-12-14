@@ -14,6 +14,22 @@
   var sprache = window.SCHAUFENSTER_SPRACHE || 'de';
   try { if (localStorage.getItem('tonpaar.lang') == null) localStorage.setItem('tonpaar.lang', JSON.stringify(sprache)); } catch (e) { /* ohne Vorgabe weiter */ }
 
+  /* ---- Vorbereiteter Spielstand (Entscheidung des Nutzers vom 14.12.2026) ----
+     Kein Neuling auf 08, 09 und 10: „heute“ ist der Freitag der laufenden Woche (nur in diesem
+     Schaufenster, die Uhr der App wird um ganze Tage verschoben), Montag bis Donnerstag sind
+     gespielt, dazu 7 Tage in den Wochen davor; mit der heutigen Runde (8 von 10) 12 Tage. */
+  var EchtDatum = Date, jetzt = new EchtDatum(), wt = (jetzt.getDay() + 6) % 7;
+  var VERSATZ = (4 - wt) * 86400000;  // auf Freitag dieser Woche (Mo = 0)
+  function SchaufensterDatum() {
+    var a = Array.prototype.slice.call(arguments);
+    if (!(this instanceof SchaufensterDatum)) return new EchtDatum(EchtDatum.now() + VERSATZ).toString();
+    return a.length ? new (Function.prototype.bind.apply(EchtDatum, [null].concat(a)))() : new EchtDatum(EchtDatum.now() + VERSATZ);
+  }
+  SchaufensterDatum.prototype = EchtDatum.prototype;
+  SchaufensterDatum.now = function () { return EchtDatum.now() + VERSATZ; };
+  SchaufensterDatum.UTC = EchtDatum.UTC; SchaufensterDatum.parse = EchtDatum.parse;
+  window.Date = SchaufensterDatum;
+
   /* ---- Erzeuger der Tagesrunde (wörtlich aus web/index.html) ---- */
   const DUR = [0, 2, 4, 5, 7, 9, 11];
   const stufeMidi = (ton, d) => ton + 12 * Math.floor(d / 7) + DUR[((d % 7) + 7) % 7];
@@ -56,6 +72,27 @@
     const r = zufall(streuwert('tonpaar:' + schluessel)); let l = 0;
     return PLAN.map(st => st === 1 ? raetselS1(r) : st === 2 ? raetselS2(r) : raetselS3(r, LAENGEN[l++]));
   }
+  /* ---- Spielstand anlegen (nur wenn noch keiner da ist) ---- */
+  (function spielstand() {
+    try { if (localStorage.getItem('tonpaar.days') != null) return; } catch (e) { return; }
+    var heute = new Date(), mo = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - 4);
+    // Tage relativ zum Montag dieser Woche und Treffer je Tag
+    var TAGE = [[-14, 6], [-11, 7], [-9, 7], [-7, 8], [-6, 6], [-4, 9], [-3, 7], [0, 8], [1, 9], [2, 7], [3, 9]];
+    var FEHLER_REIHE = [9, 5, 7, 2, 8, 4, 0, 6, 3, 1];  // Fehler meist in Stufe 3 und 2, ab und zu in Stufe 1
+    var days = {};
+    TAGE.forEach(function (x, n) {
+      var d = new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + x[0]), k = tagSchluessel(d), runde = tagesrunde(k);
+      var falsch = FEHLER_REIHE.slice(n % 2, n % 2 + 10 - x[1]);
+      var a = runde.map(function (p, i) {
+        if (falsch.indexOf(i) < 0) return { ok: true, g: p.loesung };
+        var g = p.st === 3 ? (p.loesung[0] === 'u' ? 'd' : 'u') + p.loesung.slice(1) : p.st === 2 ? (p.loesung === 'step' ? 'leap' : 'step') : (p.loesung === 'u' ? 'd' : 'u');
+        return { ok: false, g: g };
+      });
+      days[k] = { i: 10, a: a, done: true, score: a.filter(function (y) { return y.ok; }).length };
+    });
+    localStorage.setItem('tonpaar.days', JSON.stringify(days));
+  })();
+
   /* ---- Ablauf ---- */
   var zustaende = [];
   window.SCHAUFENSTER_ZUSTAENDE = zustaende;

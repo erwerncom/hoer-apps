@@ -203,6 +203,9 @@ jobs:
           durchlauf light
           durchlauf dark
           xcrun simctl status_bar "$GERAET" clear || true
+          # Alle Bilder als RGB-PNG ohne Alphakanal (Wunsch des Nutzers vom 14.12.2026; App Store lehnt Alpha ab)
+          python3 -m venv "$RUNNER_TEMP/pv" && "$RUNNER_TEMP/pv/bin/pip" install --quiet pillow
+          "$RUNNER_TEMP/pv/bin/python" ../werkzeug/png-ohne-alpha.py ../bilder
           ls ../bilder/*/home.png >/dev/null || { echo "➡ Home-Bilder fehlen"; exit 1; }
           ls ../bilder/*/startbild.png 2>/dev/null || echo "Hinweis: Startbild nicht in jedem Modus gefunden (Videobilder unter protokolle/)"
           echo "Bilder:"; for f in ../bilder/*/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done

@@ -77,6 +77,8 @@ p{margin:0 0 10px}
 .marks span.s{letter-spacing:3px;color:var(--ink);font-weight:800}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .sec{border-top:1px solid var(--line);padding:16px 0}
+.sec{scroll-margin-top:calc(env(safe-area-inset-top) + 28px)}  /* Sprung zu Statistik: Überschrift 44 pt unter der Statusleiste */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--pap);z-index:5;pointer-events:none}  /* nichts scrollt sichtbar unter Uhrzeit und Dynamic Island */
 .sec h2{margin-top:0}
 .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 .st div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
@@ -148,7 +150,7 @@ const TEXT = {
     muteHelp: 'Prüfe den Stummschalter an der Seite des iPhones und drehe die Lautstärke auf. Dann noch einmal abspielen.',
     i2t: 'Antworte', i2: 'War der zweite Ton tiefer, gleich oder höher? Hör so oft du willst.', i3t: 'Lies die Linie',
     i3: 'Später hörst du mehrere Töne und legst ihren Verlauf mit ▲ ▼ = nach, ganz ohne Klavier und Notennamen. Nach jeder Antwort siehst du, wie es klang.', go: 'Los geht’s',
-    stPlayed: 'Tage gespielt', stAvg: 'Schnitt', stBest: 'Beste Runde', stStage: 'Treffer je Stufe', stNone: 'Noch keine Runde gespielt.', introAgain: 'Einstieg noch einmal', haptics: 'Haptik', hapOn: 'An', hapOff: 'Aus',
+    stPlayed: 'Tage gespielt', stPlayed1: 'Tag gespielt', stAvg: 'Schnitt', stBest: 'Beste Runde', stStage: 'Treffer je Stufe', stNone: 'Noch keine Runde gespielt.', introAgain: 'Einstieg noch einmal', haptics: 'Haptik', hapOn: 'An', hapOff: 'Aus',
     how: ['Jeden Tag gibt es zehn Hörrätsel, für alle dieselben. Sie entstehen aus dem Datum, ganz ohne Internet.', 'Stufe 1: Ist der zweite Ton tiefer, gleich oder höher? Stufe 2: Ein Schritt zum Nachbarton oder ein Sprung? Stufe 3: Eine Tonlinie aus vier bis sechs Tönen, deren Verlauf du mit ▲ ▼ = nachlegst.', 'Die Serie zählt, an wie vielen Tagen dieser Woche du gespielt hast. Ein verpasster Tag kostet nichts. Im freien Üben gibt es unbegrenzt Rätsel und dazu die Namen der Intervalle.'],
     privacyText: 'Tonpaar erhebt keine Daten. Es gibt kein Konto, keine Werbung, keine Analyse und keine Verbindung ins Internet. Spielstand und Serie liegen nur auf deinem Gerät.',
     privacyFull: 'Datenschutzerklärung', support: 'Support und Kontakt', legal: 'Rechtliches und Hilfe', legalBack: 'Zurück zu Info', legalNote: '',
@@ -171,7 +173,7 @@ const TEXT = {
     muteHelp: 'Check the silent switch on the side of the iPhone and turn the volume up. Then play again.',
     i2t: 'Answer', i2: 'Was the second tone lower, the same or higher? Listen as often as you like.', i3t: 'Read the line',
     i3: 'Later you hear several tones and trace their shape with ▲ ▼ =, no piano and no note names needed. After each answer you see how it sounded.', go: 'Let’s go',
-    stPlayed: 'Days played', stAvg: 'Average', stBest: 'Best round', stStage: 'Hits per level', stNone: 'No round played yet.', introAgain: 'Show the intro again', haptics: 'Haptics', hapOn: 'On', hapOff: 'Off',
+    stPlayed: 'Days played', stPlayed1: 'Day played', stAvg: 'Average', stBest: 'Best round', stStage: 'Hits per level', stNone: 'No round played yet.', introAgain: 'Show the intro again', haptics: 'Haptics', hapOn: 'On', hapOff: 'Off',
     how: ['Every day brings ten ear puzzles, the same for everyone. They are made from the date, without any internet.', 'Level 1: Is the second tone lower, the same or higher? Level 2: A step to the neighbouring tone or a leap? Level 3: A line of four to six tones whose shape you trace with ▲ ▼ =.', 'Your streak counts how many days you played this week. A missed day costs nothing. Free practice has unlimited puzzles plus the interval names.'],
     privacyText: 'Tonpaar collects no data. There is no account, no advertising, no analytics and no internet connection. Progress and streak stay on your device only.',
     privacyFull: 'Privacy policy', support: 'Support and contact', legal: 'Legal and help', legalBack: 'Back to Info', legalNote: 'The legal notice and the privacy policy are available in German only.',
@@ -493,7 +495,7 @@ function statistik() {
   if (!fertig.length) return `<p class="muted">${esc(t('stNone'))}</p>`;
   const sum = fertig.reduce((s, d) => s + d.score, 0), best = Math.max(...fertig.map(d => d.score));
   const proStufe = [1, 2, 3].map(st => { let r = 0, n = 0; fertig.forEach(d => PLAN.forEach((s, i) => { if (s === st && d.a[i]) { n++; if (d.a[i].ok) r++; } })); return { st, q: n ? Math.round(100 * r / n) : 0 }; });
-  return `<div class="st"><div><b>${fertig.length}</b><span>${esc(t('stPlayed'))}</span></div><div><b>${(sum / fertig.length).toFixed(1).replace('.', S.lang === 'de' ? ',' : '.')}</b><span>${esc(t('stAvg'))}</span></div><div><b>${best}</b><span>${esc(t('stBest'))}</span></div></div>
+  return `<div class="st"><div><b>${fertig.length}</b><span>${esc(t(fertig.length === 1 ? 'stPlayed1' : 'stPlayed'))}</span></div><div><b>${(sum / fertig.length).toFixed(1).replace('.', S.lang === 'de' ? ',' : '.')}</b><span>${esc(t('stAvg'))}</span></div><div><b>${best}</b><span>${esc(t('stBest'))}</span></div></div>
     <p class="lbl" style="margin:12px 0 4px">${esc(t('stStage'))}</p>
     ${proStufe.map(x => `<div class="bar"><span>${esc(stufeText(x.st).split(' · ')[0])}</span><i><em style="width:${x.q}%"></em></i><span class="n">${x.q} %</span></div>`).join('')}`;
 }
