@@ -78,6 +78,10 @@ jobs:
                   print(f"{name}: Tester schon in der Gruppe"); continue
               r = requests.get(f"{api}/betaTesters", headers=kopf(), params={"filter[email]": tester}, timeout=30)
               vorhanden = r.json().get("data", []) if r.status_code == 200 else []
+              if not vorhanden:
+                  r = requests.get(f"{api}/betaTesters", headers=kopf(), params={"limit": 200}, timeout=30)
+                  vorhanden = [t for t in r.json().get("data", []) if t["attributes"].get("email", "").lower() == tester.lower()]
+              print(f"  {name}: Tester schon bei Apple bekannt: {'ja' if vorhanden else 'nein'}")
               if vorhanden:
                   r = requests.post(f"{api}/betaGroups/{gid}/relationships/betaTesters", headers=kopf(),
                                     json={"data": [{"type": "betaTesters", "id": vorhanden[0]["id"]}]}, timeout=30)
@@ -87,7 +91,7 @@ jobs:
                                     "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": gid}]}}}}
                   r = requests.post(f"{api}/betaTesters", headers=kopf(), json=daten, timeout=30)
                   ok = r.status_code == 201
-              print(f"{name}: Tester eingetragen" if ok else f"FEHLER {name}: Tester {r.status_code} {r.text[:400]}")
+              print(f"{name}: Tester eingetragen" if ok else f"FEHLER {name}: Tester {r.status_code} " + " ".join(r.text.split())[:600])
               fehler += 0 if ok else 1
           sys.exit(1 if fehler else 0)
           PY
