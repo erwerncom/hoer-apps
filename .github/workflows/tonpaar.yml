@@ -1,6 +1,7 @@
 # Baut Tonpaar (Unterordner tonpaar/, Subtree von erwerncom/tonpaar) für das iPhone.
 # Ziel simulator: Simulator-Bau auf dem neuesten iPhone „Pro Max“ (6,9 Zoll) auf Deutsch, Store-Bilder hell und
-#   dunkel über das Schaufenster-Skript (nur hier eingehängt), Artefakt „tonpaar-bilder“.
+#   dunkel über das Schaufenster-Skript (nur hier eingehängt), dazu Home-Bildschirm mit Symbol und Startbild-Folge
+#   je Modus, Artefakt „tonpaar-bilder“.
 # Ziel testflight: signierter Bau und Upload zu App Store Connect (de.tonpaar.app), danach Prüf-Job.
 # Das eingecheckte tonpaar/ios/ bleibt (eigener AppDelegate mit Tonsitzung playback): kein „cap add ios“.
 # Schlüssel aus den Secrets ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8; er wird nie ausgegeben und am Ende gelöscht.
@@ -124,13 +125,21 @@ jobs:
               --cellularMode active --cellularBars 4 --wifiMode active --wifiBars 3 --dataNetwork wifi
             xcrun simctl install "$GERAET" "$APP"
             mkdir -p ../bilder/$MODUS
+            # Startbildschirm des iPhones mit dem neuen Symbol (vor dem ersten Start, im jeweiligen Modus)
+            sleep 4
+            xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/home.png" >/dev/null && echo "$MODUS: Home-Bildschirm"
             KONSOLE=../protokolle/konsole-$MODUS.log; STROM=../protokolle/logstream-$MODUS.log
             : > $KONSOLE; : > $STROM
             xcrun simctl spawn "$GERAET" log stream --style compact --predicate 'eventMessage CONTAINS "SCHAUFENSTER"' > $STROM 2>&1 &
             LOGPID=$!
             sleep 2
+            # Startbild (LaunchScreen) direkt nach dem Start: Bilderfolge ohne Pause, die frühen zeigen den Startbildschirm
+            ( for k in 1 2 3 4 5 6 7 8 9 10 11 12; do xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/start-$(printf %02d $k).png" >/dev/null 2>&1; done ) &
+            SERIENPID=$!
+            sleep 0.3
             xcrun simctl launch --console-pty --terminate-running-process "$GERAET" "$ID" > $KONSOLE 2>&1 &
             APPPID=$!
+            wait $SERIENPID || true
             NR=0; SERIE=0
             for Z in $ZUSTAENDE; do
               NR=$((NR + 1)); GEFUNDEN=0
@@ -157,6 +166,7 @@ jobs:
           durchlauf light
           durchlauf dark
           xcrun simctl status_bar "$GERAET" clear || true
+          ls ../bilder/*/home.png ../bilder/*/start-*.png >/dev/null || { echo "➡ Home- oder Startbilder fehlen"; exit 1; }
           echo "Bilder:"; for f in ../bilder/*/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
           ANZ=$(ls ../bilder/*/[0-9]*.png 2>/dev/null | wc -l | tr -d ' ')
           echo "ERGEBNIS Bilder: $ANZ von 20 Zuständen"
