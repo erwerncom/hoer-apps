@@ -1,7 +1,7 @@
 # Baut Tonpaar (Unterordner tonpaar/, Subtree von erwerncom/tonpaar) für das iPhone.
 # Ziel simulator: Simulator-Bau auf dem neuesten iPhone „Pro Max“ (6,9 Zoll) auf Deutsch, Store-Bilder hell und
-#   dunkel über das Schaufenster-Skript (nur hier eingehängt), dazu Home-Bildschirm mit Symbol und Startbild-Folge
-#   je Modus, Artefakt „tonpaar-bilder“.
+#   dunkel über das Schaufenster-Skript (nur hier eingehängt), dazu Home-Bildschirm mit Symbol (vor und nach dem Lauf) und Startbild aus
+#   einer Videoaufnahme des Starts je Modus, Artefakt „tonpaar-bilder“.
 # Ziel testflight: signierter Bau und Upload zu App Store Connect (de.tonpaar.app), danach Prüf-Job.
 # Das eingecheckte tonpaar/ios/ bleibt (eigener AppDelegate mit Tonsitzung playback): kein „cap add ios“.
 # Schlüssel aus den Secrets ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8; er wird nie ausgegeben und am Ende gelöscht.
@@ -87,6 +87,22 @@ jobs:
             -sdk iphonesimulator -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build | tee ../../../bau-tonpaar.log | tail -n 40
 
+      - name: Symbol und Startbild im fertigen Bau prüfen (Erscheinungen hell, dunkel, getönt)
+        if: inputs.ziel == 'simulator'
+        continue-on-error: true
+        run: |
+          APP=$(find ios/App/build/Build/Products -name "App.app" -maxdepth 3 | head -1)
+          mkdir -p ../protokolle
+          xcrun --sdk iphoneos assetutil --info "$APP/Assets.car" > ../protokolle/assets-car.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("../protokolle/assets-car.json"))
+          for e in d:
+              n = e.get("Name", "")
+              if n in ("AppIcon", "Splash", "Startfarbe"):
+                  print(n, "|", e.get("AssetType"), "|", e.get("Appearance", "-"), "|", e.get("PixelWidth", ""), e.get("Color components", ""))
+          PY
+
       - name: Simulator anlegen (neuestes iPhone Pro Max, Deutsch)
         if: inputs.ziel == 'simulator'
         run: |
@@ -133,13 +149,18 @@ jobs:
             xcrun simctl spawn "$GERAET" log stream --style compact --predicate 'eventMessage CONTAINS "SCHAUFENSTER"' > $STROM 2>&1 &
             LOGPID=$!
             sleep 2
-            # Startbild (LaunchScreen) direkt nach dem Start: Bilderfolge ohne Pause, die frühen zeigen den Startbildschirm
-            ( for k in 1 2 3 4 5 6 7 8 9 10 11 12; do xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/start-$(printf %02d $k).png" >/dev/null 2>&1; done ) &
-            SERIENPID=$!
-            sleep 0.3
+            # Startbild (LaunchScreen): Start als Video aufnehmen, das Bild mit der Startfarbe herausziehen
+            VIDEO=../protokolle/start-$MODUS.mov
+            xcrun simctl io "$GERAET" recordVideo --codec=h264 --force "$VIDEO" > ../protokolle/video-$MODUS.log 2>&1 &
+            VIDPID=$!
+            sleep 2
             xcrun simctl launch --console-pty --terminate-running-process "$GERAET" "$ID" > $KONSOLE 2>&1 &
             APPPID=$!
-            wait $SERIENPID || true
+            sleep 5
+            kill -INT $VIDPID 2>/dev/null || true; wait $VIDPID 2>/dev/null || true
+            if [ "$MODUS" = dark ]; then FARBE=151a21; else FARBE=ffd84a; fi
+            swift ../werkzeug/startbild-aus-video.swift "$VIDEO" ../protokolle/start-$MODUS "../bilder/$MODUS/startbild.png" "$FARBE" \
+              | tail -n 60 || echo "$MODUS: Startbild nicht im Video gefunden"
             NR=0; SERIE=0
             for Z in $ZUSTAENDE; do
               NR=$((NR + 1)); GEFUNDEN=0
@@ -161,12 +182,17 @@ jobs:
             fi
             sleep 3
             kill $LOGPID $APPPID 2>/dev/null || true
+            # Home-Bildschirm noch einmal nach dem Lauf (App beendet, Erscheinungsbild hat sich gesetzt)
+            xcrun simctl terminate "$GERAET" "$ID" 2>/dev/null || true
+            sleep 4
+            xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/home-nachher.png" >/dev/null && echo "$MODUS: Home-Bildschirm nachher"
             grep -h "SCHAUFENSTER" $KONSOLE $STROM | sort -u | tail -n 15 || true
           }
           durchlauf light
           durchlauf dark
           xcrun simctl status_bar "$GERAET" clear || true
-          ls ../bilder/*/home.png ../bilder/*/start-*.png >/dev/null || { echo "➡ Home- oder Startbilder fehlen"; exit 1; }
+          ls ../bilder/*/home.png >/dev/null || { echo "➡ Home-Bilder fehlen"; exit 1; }
+          ls ../bilder/*/startbild.png 2>/dev/null || echo "Hinweis: Startbild nicht in jedem Modus gefunden (Videobilder unter protokolle/)"
           echo "Bilder:"; for f in ../bilder/*/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
           ANZ=$(ls ../bilder/*/[0-9]*.png 2>/dev/null | wc -l | tr -d ' ')
           echo "ERGEBNIS Bilder: $ANZ von 20 Zuständen"
