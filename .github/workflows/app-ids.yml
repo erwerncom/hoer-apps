@@ -1,0 +1,59 @@
+# Meldet die App-IDs der drei Apps bei Apple an (Tutor-Schritt D1.t1a).
+# Liest appId und appName aus <app>/capacitor.config.json, nutzt den App-Store-Connect-Schlüssel
+# aus den Secrets ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8 und gibt den Schlüssel nie aus.
+# Schon angemeldete IDs bleiben unverändert.
+name: App-IDs bei Apple anmelden
+
+on:
+  workflow_dispatch:
+
+jobs:
+  app-ids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge
+        run: pip install --quiet pyjwt cryptography requests
+
+      - name: App-IDs anmelden
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, time
+          import jwt, requests
+
+          schluessel = os.environ["ASC_KEY_P8"].strip()
+          if "BEGIN PRIVATE KEY" not in schluessel:
+              sys.exit("ASC_KEY_P8 sieht nicht wie eine .p8-Datei aus (Zeile BEGIN PRIVATE KEY fehlt).")
+          jetzt = int(time.time())
+          token = jwt.encode(
+              {"iss": os.environ["ASC_ISSUER_ID"].strip(), "iat": jetzt, "exp": jetzt + 900, "aud": "appstoreconnect-v1"},
+              schluessel, algorithm="ES256",
+              headers={"kid": os.environ["ASC_KEY_ID"].strip(), "typ": "JWT"})
+          kopf = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+          api = "https://api.appstoreconnect.apple.com/v1/bundleIds"
+
+          fehler = 0
+          for app in ["vorleser", "reisefuehrer", "notizbuch"]:
+              cfg = json.load(open(f"{app}/capacitor.config.json"))
+              kennung, name = cfg["appId"], cfg.get("appName", app)
+              name_ascii = "".join(c for c in name.replace("ü", "ue").replace("ä", "ae").replace("ö", "oe").replace("ß", "ss") if c.isalnum() or c == " ")
+              r = requests.get(api, headers=kopf, params={"filter[identifier]": kennung, "limit": 200}, timeout=30)
+              if r.status_code != 200:
+                  print(f"FEHLER {app}: Abfrage {r.status_code} {r.text[:400]}"); fehler += 1; continue
+              treffer = [d for d in r.json().get("data", []) if d["attributes"]["identifier"] == kennung]
+              if treffer:
+                  print(f"SCHON DA {app}: {kennung} (Name {treffer[0]['attributes']['name']})"); continue
+              daten = {"data": {"type": "bundleIds", "attributes": {"identifier": kennung, "name": name_ascii, "platform": "IOS"}}}
+              r = requests.post(api, headers=kopf, json=daten, timeout=30)
+              if r.status_code == 201:
+                  print(f"ANGELEGT {app}: {kennung} (Name {name_ascii})")
+              else:
+                  print(f"FEHLER {app}: Anlegen {r.status_code} {r.text[:400]}"); fehler += 1
+          sys.exit(1 if fehler else 0)
+          PY
