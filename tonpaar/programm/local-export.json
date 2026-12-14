@@ -1,0 +1,57 @@
+{
+  "name": "Tonpaar",
+  "slug": "tonpaar",
+  "appDir": "app",
+  "quelle": {
+    "url": "https://claude.ai/artifact/6taGhXC1f5bG3pstQaEter",
+    "version": "1796250536-91cc",
+    "exportiert": "2026-12-02T23:02:53+0000",
+    "variante": "treu"
+  },
+  "capabilities": {},
+  "benutzer": {
+    "id": "u_local",
+    "name": "Ich"
+  },
+  "modelle": {
+    "quick": "opus:neuestes",
+    "default": "opus:neuestes",
+    "complex": "opus:neuestes",
+    "bruecke": "opus:neuestes",
+    "alle_opus": true,
+    "max_tokens": {
+      "quick": 64000,
+      "default": 64000,
+      "complex": 64000,
+      "bruecke": 64000
+    },
+    "effort": {
+      "quick": "high",
+      "default": "high",
+      "complex": "high",
+      "bruecke": "high"
+    }
+  },
+  "bruecke": {
+    "skills": []
+  },
+  "links": {},
+  "werkzeuge": {},
+  "schluessel": {
+    "eigener": false,
+    "konto": "anthropic"
+  },
+  "zwilling": {
+    "logbuch": true,
+    "fortschreiben": false,
+    "bereiche": [],
+    "ohne_block": true
+  },
+  "daten": {
+    "bereiche": [],
+    "mitkopiert": [],
+    "training": {
+      "modus": "nein"
+    }
+  }
+}

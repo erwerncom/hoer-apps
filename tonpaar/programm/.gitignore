@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+aus/
+nativ/**/target/
+nativ/**/build/
+nativ/**/.gradle/
+nativ/**/.build/
+*.log

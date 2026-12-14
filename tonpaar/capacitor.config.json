@@ -1,0 +1,6 @@
+{
+  "appId": "de.tonpaar.app",
+  "appName": "Tonpaar",
+  "webDir": "web/dist",
+  "ios": { "contentInset": "never" }
+}

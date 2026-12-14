@@ -1,0 +1,3 @@
+#!/bin/sh
+# 📦 Local Export: Commits, die app/ ändern, brauchen einen Logbuch-Eintrag (Umgehen: LE_OHNE_LOGBUCH=1)
+exec node runtime/logbuch.mjs hook
