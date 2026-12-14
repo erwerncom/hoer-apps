@@ -121,7 +121,7 @@
   /* ---------------- Claude-VM ---------------- */
   const PROBE_KEY = "hoer-probe-" + K.app;
   const VM = {
-    erreichbar: false, geprueft: 0, zuletztErreicht: 0, fehler: "",
+    erreichbar: false, geprueft: 0, zuletztErreicht: 0, fehler: "", abgleich: 0, abgleichErgebnis: "", abgleichNotiz: "",
     probeAn() { if (!K.probe) return false; try { return localStorage.getItem(PROBE_KEY) !== "0"; } catch (e) { return true; } },
     probeSetzen(an) { try { localStorage.setItem(PROBE_KEY, an ? "1" : "0"); } catch (e) {} VM.geprueft = 0; takt(); },
     adresse() { return VM.probeAn() ? "Probe-VM (nur Testfassung)" : (K.vm || ""); },
@@ -147,11 +147,13 @@
       try { const r = await VM.anfrage("GET", "status"); VM.erreichbar = !!(r && r.ok); VM.fehler = VM.erreichbar ? "" : "VM meldet keinen Dienst"; }
       catch (e) { VM.erreichbar = false; VM.fehler = String((e && e.message) || e).slice(0, 120); }
       if (VM.erreichbar) { VM.zuletztErreicht = jetzt(); try { await SPEICHER.schreib("meta:vmZuletzt", VM.zuletztErreicht); } catch (e) {} }
+      if (VM.erreichbar && r && "abgleich" in r) { VM.abgleich = +r.abgleich || 0; VM.abgleichErgebnis = String(r.ergebnis || ""); VM.abgleichNotiz = String(r.notiz || ""); try { await SPEICHER.schreib("meta:vmAbgleich", { am: VM.abgleich, ergebnis: VM.abgleichErgebnis, notiz: VM.abgleichNotiz }); } catch (e) {} }
       melden();
       return VM.erreichbar;
     }
   };
   SPEICHER.lies("meta:vmZuletzt").then((v) => { if (v) VM.zuletztErreicht = v; });
+  SPEICHER.lies("meta:vmAbgleich").then((v) => { if (v && !VM.abgleich) { VM.abgleich = +v.am || 0; VM.abgleichErgebnis = v.ergebnis || ""; VM.abgleichNotiz = v.notiz || ""; } });
 
   /* ---------------- Warteschlange (je Pfad nur der neueste Wunsch) ---------------- */
   const AUSGANG = (() => {
@@ -341,6 +343,7 @@
       ${VM.erreichbar ? "" : `<p class="z"><b>Offline.</b> Alles im Gerät bleibt nutzbar. Zum Senden: Tailscale am iPhone einschalten, dann „Jetzt prüfen und senden“.</p>`}
       <p class="z">${VM.erreichbar ? "<b>Verbunden</b> · " : ""}${esc(VM.adresse() || "Adresse der VM noch nicht eingetragen")}</p>
       <p class="z">Zuletzt verbunden: ${esc(vor(VM.zuletztErreicht))}${!VM.erreichbar && VM.fehler ? " · " + esc(VM.fehler) : ""}</p>
+      <p class="z">Letzter Abgleich mit Claude: ${esc(vor(VM.abgleich))}${VM.abgleich ? " (" + esc(new Date(VM.abgleich).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })) + ")" : ""}${VM.abgleichErgebnis === "fehler" ? ` · <span style="color:#B3261E">mit Fehler${VM.abgleichNotiz ? ": " + esc(VM.abgleichNotiz.slice(0, 160)) : ""}</span>` : ""}. Der Abgleich läuft einmal am Tag um 4:44 Uhr; erst dann kommen neue Stränge, Karten und Gehörtes in den Apps an.</p>
       <p class="z">${l.length ? `<b>${warten(l.length)}</b> auf das Senden. Alles bleibt im Gerät, bis die VM den Empfang bestätigt.` : "Nichts wartet. Alles ist bei der VM angekommen."}</p>
       ${zeilen ? `<ul>${zeilen}${l.length > 12 ? `<li>… und ${l.length - 12} weitere</li>` : ""}</ul>` : ""}
       ${extra}
