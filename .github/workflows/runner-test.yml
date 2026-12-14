@@ -1,0 +1,27 @@
+# Prüft, welche von GitHub bereitgestellten Rechner Jobs annehmen und wie lange sie in der Schlange stehen.
+name: Rechner-Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ubuntu-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: echo ok; uname -a; sw_vers || true
+  macos-latest:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - run: echo ok; uname -a; sw_vers || true
+  macos-15:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - run: echo ok; uname -a; sw_vers || true
+  macos-26-intel:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - run: echo ok; uname -a; sw_vers || true
