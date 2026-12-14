@@ -7308,7 +7308,7 @@ function bildAgenten(){
 function redErfahrung(redVid){
   if (!redVid) return "";
   const zeilen = [];
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || !p.holo.redZug || p.holo.redZug.variante !== redVid) continue;
     (p.holo.szenen || []).forEach((sz, i) => {
       const k = zid + "#" + i, neg = (((st.holoMaengel || {})[k] || {}).gruende || []).map(g => (MANGEL.find(m => m.id === g) || {}).name || g);
@@ -7383,7 +7383,7 @@ const wertKennung = t => "w" + spiegelHash(String(t));
 const wertSt = x => ({ holoPlus: { x: { gruende: x.plus || [] } }, holoMaengel: { x: { gruende: x.neg || [] } }, holoVerpasst: { x: !!x.verpasst } });
 function wertDaten(){
   const aus = new Map(), teile = new Set(), zeit = new Map();   // zeit (14.12.2026): letzte Chip-Änderung je Szene, für das Einsortieren auf der VM
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || !Array.isArray(p.holo.szenen)) continue;
     const teil = wertKennung(st.id + "|" + zid); teile.add(teil);
     const kz = szenenKosten(p);   // 12.11.2026: Kosten je Szene (nur Zahlen) für Box-Plots auf anderen Geräten
@@ -7537,7 +7537,7 @@ function regieMatrix(sicht, zeitraum, bezug){
   const merkGeheim = (vid, art, man, zuf, w) => { if (sicht || !geheim(vid, art, man, zuf)) return;
     const key = bilanzVon(vid) + "|" + art, g = geh.get(key) || { s: 0, n: 0, je: new Map() }; g.s += w; g.n++;
     const l = linieVon(man), j = g.je.get(l) || { man, s: 0, n: 0 }; j.man = man; j.s += w; j.n++; g.je.set(l, j); geh.set(key, g); };
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || !p.holo.jeSzene) continue;
     (p.holo.szenen || []).forEach((sz, i) => {
       if (!sz || !sz.art || szKaputt(sz)) return; const vid = (sz.zug && sz.zug.variante) || sz.vid; if (!vid) return;
@@ -7574,7 +7574,7 @@ const zahlZ = x => (x > 0 ? "+" : x < 0 ? "−" : "±") + String(Math.abs(Math.r
 const TEUER_AB_MATRIX = 1794522654000;   // 12.11.2026, 23:30:54 (Berlin), wie im Turnier
 function teuerMatrix(zeitraum){   // zeitraum (15.11.2026): "vor" oder "nach" der Umstellung auf Komplex, nach Entstehen des Teils
   const m = new Map(), add = (vid, art, teuer, basis) => { if (!basis) return; const key = bilanzVon(vid) + "|" + art, x = m.get(key) || { n: 0, e: 0 }; x.e++; if (teuer) x.n++; m.set(key, x); };
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || !Array.isArray(p.holo.szenen)) continue;
     p.holo.szenen.forEach((sz, i) => {
       if (!sz || !sz.art || szKaputt(sz)) return; const vid = (sz.zug && sz.zug.variante) || sz.vid; if (!vid) return;
@@ -7593,7 +7593,7 @@ function teuerMatrix(zeitraum){   // zeitraum (15.11.2026): "vor" oder "nach" de
    Geräte zählen mit. */
 function teuerManager(){
   const m = new Map(), add = (man, teuer, basis) => { if (!man || !basis) return; const x = m.get(man) || { n: 0, e: 0 }; x.e++; if (teuer) x.n++; m.set(man, x); };
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!managerModell(p) || !Array.isArray(p.holo.szenen) || !p.holo.manZug) continue;
     const man = p.holo.manZug.variante || null; if (!man) continue;
     p.holo.szenen.forEach((sz, i) => {
@@ -7636,7 +7636,7 @@ function fotoZaehlung(h){   // 27.11.2026: h = "netz" (Standard) oder "gezeichne
   let NEU = null;
   const add = (m, id, gut, schlecht) => { if (!id) return; const x = m.get(id) || { e: 0, gut: 0, schlecht: 0, erg: 0, rg: 0, bk: 0 }; x.e++; if (gut) x.gut++; if (schlecht) x.schlecht++; if (NEU){ if (NEU.erg) x.erg++; if (NEU.rg) x.rg++; if (NEU.bk) x.bk++; } m.set(id, x); };
   const neuVon = (plus, neg, passt) => { const n = { erg: passt && (plus || []).includes("bildergaenzt"), rg: passt && (neg || []).includes("regiegenug"), bk: passt && (neg || []).includes("bildbekannt") }; return n.erg || n.rg || n.bk ? n : null; };
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || !Array.isArray(p.holo.szenen)) continue;
     const mv = managerModell(p) && p.holo.manZug ? p.holo.manZug.variante || null : null;
     const rv = p.holo.redZug ? p.holo.redZug.variante || null : null;   // Redakteur des gewählten Skripts (gilt für alle Szenen des Teils)
@@ -7806,7 +7806,7 @@ function kuendPunkte(st, k, neutral){
 function regieJeManager(){
   const K = kuendAlt(), D = new Map();
   const get = k => { let x = D.get(k); if (!x){ x = { s: 0, n: 0, teile: 0, arten: {} }; D.set(k, x); } return x; };
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || p.holo.modell !== "manager" || !p.holo.manZug) continue;
     const man = p.holo.manZug.variante, beauftragt = new Set();
     (p.holo.szenen || []).forEach((sz, i) => {
@@ -8073,6 +8073,105 @@ function szWertungDa(st, zid, i){
   const k = zid + "#" + i, p = st.teile[zid];
   return !!((((st.holoPlus || {})[k] || {}).gruende || []).length || (((st.holoMaengel || {})[k] || {}).gruende || []).length || (st.holoVerpasst || {})[k] || (st.holoTeuer || {})[k] || (p && (p.neutralSz || {})[i]));
 }
+/* ---------- Mindestens 4 Wertungen je Strang (14.12.2026, Wunsch des Nutzers) ----------
+   „Wenn ein Strang mal überhaupt keine Bewertungen hat oder nur bis zu 3, dann sollen keine Szenen dieses Strangs in das Turnier
+   einfließen. Egal ob App oder Claude. Die Gefahr ist, dass ich einmal vergesse die Pause zu drücken und dann [die] Szenen eine
+   neutrale Bewertung bekommen.“
+   Gezählt werden bewertete Szenen bzw. Teile mit Bildern (Chip, Unpassend, Verpasste Gelegenheit; je Szene einmal). Solange ein
+   Strang weniger als 4 hat, ist er zurückgehalten:
+   – Alles, was seine Szenen ans Turnier geben würden (bewerte, signal, neutralisiere, abziehen, gesehen), hält die Turnier-Hülle
+     zurück; die Wahl bleibt lokal am Strang gespeichert.
+   – Neutral (gesehen, nicht markiert) wird nicht vergeben und nicht vermerkt; Matrix, Regie-Folge, Kündigung, Zu-teuer-Anteil,
+     Manager-Übersicht, Foto-Zählung, Erfahrung der Redakteure und die anonyme Sicherung (szenen_wertung) lassen ihn aus.
+   Mit der 4. Wertung gibt er frei (st.turnierFrei, bleibt auch, wenn später eine Wertung zurückgenommen wird): Die vier und mehr
+   Wahlen gehen ins Turnier, gesehene Szenen ohne Wahl zählen neutral wie bisher, gesehene Teile werden gemeldet.
+   Bestand: Stränge, von denen schon etwas im Turnier steht (Wertung oder neutral), gelten als freigegeben; am Vergangenen ändert sich nichts.
+   Unverändert: die ⏸ Wertungspause, die Wertung der Ziele (👍/✕) und die Wahl des Managers beim Erzeugen der Bilder. */
+function wertMin(){ return 4; }
+function strangWertungen(st){
+  const ks = new Set(); if (!st) return 0;
+  for (const f of ["holoPlus", "holoMaengel"]) for (const [k, v] of Object.entries(st[f] || {})) if (((v || {}).gruende || []).length) ks.add(k);
+  for (const k of Object.keys(st.holoVerpasst || {})) ks.add(k);
+  return ks.size;
+}
+function strangGehalten(st){ return !!st && !st.turnierFrei && strangWertungen(st) < wertMin(); }
+function haltZuege(){   // Turnier-Blöcke aller zurückgehaltenen Stränge (Regie je Szene, Redakteur, Manager, Teil, Fotostudio)
+  const keys = new Set(), add = z => { if (z && z.duell != null) keys.add(z.duell + ":" + z.index); };
+  for (const st of Object.values(S.straenge || {})){
+    if (!strangGehalten(st)) continue;
+    for (const p of Object.values(st.teile || {})){
+      if (!p || !p.holo) continue;
+      add(p.holo.redZug); add(p.holo.manZug); add(p.holo.zug);
+      (p.holo.szenen || []).forEach(sz => { if (sz) add(sz.zug); });
+      try { const ts = teilStudio(p); if (ts) add(ts.studioZug); } catch(e){ /* ohne Studio */ }
+      try { for (const zg of zuegeVonTeil(p)) add(zg); } catch(e){ /* ohne Züge */ }
+    }
+  }
+  return keys;
+}
+function turnierSperreEinbauen(t){
+  if (!t || t.__wertMin) return t;
+  for (const fn of ["bewerte", "signal", "neutralisiere", "abziehen", "gesehen"]){
+    const orig = t[fn]; if (typeof orig !== "function") continue;
+    t[fn] = function(zug, ...rest){
+      try { if (zug && zug.duell != null && haltZuege().has(zug.duell + ":" + zug.index)) return Promise.resolve(false); } catch(e){ /* im Zweifel wie bisher */ }
+      return orig.call(this, zug, ...rest);
+    };
+  }
+  t.__wertMin = true; return t;
+}
+function wertMinHinweis(st){
+  if (!st || st.turnierFrei) return "";
+  const n = strangWertungen(st), r = wertMin() - n;
+  return r > 0 ? " · zählt ab " + wertMin() + " Wertungen im Turnier (noch " + r + ")" : "";
+}
+// Nach jeder Wahl: mit der 4. Wertung gibt der Strang frei und trägt alles nach, was bis dahin zurückgehalten war
+function strangFreigabePruefen(st){
+  if (!st || st.turnierFrei || strangWertungen(st) < wertMin()) return false;
+  st.turnierFrei = Date.now(); save(true);
+  if (T) try { wertMinNachtragen(st); } catch(e){ /* beim nächsten Abgleich */ }
+  try { wpHinweis("✓ " + wertMin() + " Wertungen · dieser Strang zählt jetzt im Turnier"); } catch(e){}
+  try { wertPlanen(); } catch(e){}
+  return true;
+}
+async function wertMinNachtragen(st){
+  if (!T || !st || strangGehalten(st)) return;
+  const pl = st.holoPlus || {}, mg = st.holoMaengel || {}, vp = st.holoVerpasst || {};
+  for (const k of new Set([...Object.keys(pl), ...Object.keys(mg), ...Object.keys(vp)])){
+    const [zid, ix] = String(k).split("#"), e = einheit(st, zid, ix == null ? -1 : +ix); if (!e) continue;
+    for (const id of ((pl[k] || {}).gruende || [])){
+      if (id === "experiment") experimentAbgleich(st, e);
+      else if (trifftRegie(id)) for (const zug of e.zuege) T.bewerte(zug, id, true).catch(() => {});
+      if (e.neu){
+        if (id !== "experiment") manSignal(e, id, manGewicht(id), id === "ergaenzt");
+        redSignal(e, "ungesehen", 0);
+        if (id !== "experiment" && id !== "ergaenzt") redSignal(e, id, redGewicht(id), true);
+      } else if (id !== "experiment") redSignal(e, id, redGewicht(id), true);
+      if (istBildPlus(id)) studioSignal(e, id, studioGewicht(id));
+    }
+    if (((mg[k] || {}).gruende || []).length){ holoNegSignal(st, k); if (e.neu){ redSignal(e, "ungesehen", 0); experimentAbgleich(st, e); } }
+    if (vp[k]){ verpasstSignal(st, k); if (e.neu) redSignal(e, "ungesehen", 0); }
+  }
+  for (const p of Object.values(st.teile || {})) try { gesehenMelden(p); } catch(e){ /* nächster Teil */ }
+  const posI = st.pos && !st.fertig ? st.ziele.findIndex(z => z.id === st.pos.ziel) : st.ziele.length;
+  for (const [i, z] of st.ziele.entries()){
+    const p = st.teile[z.id]; if (!p || !p.begonnen || !p.holo) continue;
+    try { await neutralWerten(st, z.id, false); } catch(e){ /* nächster Teil */ }   // nur Gesehenes (bildGesehen), wie beim Hören
+  }
+  try { if (curStrand() === st) renderHoloBar(); } catch(e){}
+}
+// Bestand: Stränge, von denen schon etwas im Turnier steht, gelten als freigegeben (einmal je Gerät)
+(function wertMinBestand(){
+  try {
+    if (S.wertMinStand) return;
+    for (const st of Object.values(S.straenge || {})){
+      if (!st || st.turnierFrei) continue;
+      const neutral = Object.values(st.teile || {}).some(p => p && (p.neutral || (p.neutralSz && Object.keys(p.neutralSz).length)));
+      if (neutral || strangWertungen(st) > 0) st.turnierFrei = "bestand";
+    }
+    S.wertMinStand = 1; save(true);
+  } catch(e){ /* beim nächsten Start */ }
+})();
 // Wertung für einen Schlüssel ("zid#i" Szene, "zid" ganzer Teil) gesperrt? Während der Pause immer; danach nur für Unbeobachtetes
 function wertungZu(st, k){
   if (wpAn()) return true;
@@ -8890,7 +8989,7 @@ function verpasstSignal(st, key){
 }
 // Eine gesehene Szene ohne Wahl zählt neutral: beim Bild-Agenten „nichts“, beim Redakteur ein Signal 0 (erhoben, ohne Punkte)
 function neutralSzene(st, zid, idx, nachtrag){
-  const p = st.teile[zid]; if (!T || !p || !jeSzeneWerten(p) || wpAn()) return;   // 19.11.2026: in der Wertungspause auch kein neutral
+  const p = st.teile[zid]; if (!T || !p || !jeSzeneWerten(p) || wpAn() || strangGehalten(st)) return;   // 14.12.2026: unter 4 Wertungen kein neutral   // 19.11.2026: in der Wertungspause auch kein neutral
   const e = einheit(st, zid, idx); if (!e || !e.sz) return;
   if ((p.ohneWertung || {})[e.idx]) return;   // 📱 übersprungen: bleibt ohne Wertung
   p.neutralSz = p.neutralSz || {}; if (p.neutralSz[e.idx]) return;
@@ -9274,7 +9373,7 @@ function plusUmschalten(st, e, id){
   const k = e.key, m = st.holoPlus = st.holoPlus || {}, alt = (m[k] && m[k].gruende) || [], an = !alt.includes(id);
   const neu = an ? alt.concat([id]) : alt.filter(x => x !== id);
   if (neu.length) m[k] = { gruende: neu, am: new Date().toISOString() }; else delete m[k];
-  merkeRueckmeldung(st, k); save(true);
+  merkeRueckmeldung(st, k); save(true); strangFreigabePruefen(st);
   const war = e.idx >= 0 ? !!(e.p.neutralSz || {})[e.idx] : !!e.p.neutral, ohneNeg = !(((st.holoMaengel || {})[k] || {}).gruende || []).length;
   const neuR = neu.filter(trifftRegie), ohneNegR = !(((st.holoMaengel || {})[k] || {}).gruende || []).filter(trifftRegie).length;   // 28.11.2026: was den Regisseur trifft
   HOLO.trifft = an ? { key: e.key, text: trifftText(id, e) } : null;
@@ -9294,7 +9393,7 @@ function verpasstUmschalten(st, k){
   if (wertungZu(st, k)) return;   // 19.11.2026: Wertungspause
   const m = st.holoVerpasst = st.holoVerpasst || {};
   if (m[k]) delete m[k]; else m[k] = { am: new Date().toISOString() };
-  merkeRueckmeldung(st, k); save(true); verpasstSignal(st, k);
+  merkeRueckmeldung(st, k); save(true); strangFreigabePruefen(st); verpasstSignal(st, k);
   const [zid, ix] = String(k).split("#"), e = einheit(st, zid, ix == null ? -1 : +ix);
   HOLO.trifft = m[k] ? { key: k, text: trifftText("verpasst", e) } : null;
   if (e && e.neu){ if (m[k]) redSignal(e, "ungesehen", 0); experimentAbgleich(st, e); }
@@ -9308,7 +9407,7 @@ function mangelUmschalten(st, mk, g){
   else delete m[mk];
   if (!darstMaengel(alt).length !== !darstMaengel(neu).length || alt.includes("fotofalsch") !== neu.includes("fotofalsch") || alt.includes("zeichnungfalsch") !== neu.includes("zeichnungfalsch") || alt.includes("regiegenug") !== neu.includes("regiegenug") || alt.includes("bildbekannt") !== neu.includes("bildbekannt") || (vorher && vorher.abzug)) holoNegSignal(st, mk);
   if (m[mk] && !(m[mk].gruende || []).length) delete m[mk];
-  merkeRueckmeldung(st, mk); save(true);
+  merkeRueckmeldung(st, mk); save(true); strangFreigabePruefen(st);
   const [zid, ix] = String(mk).split("#"), e = einheit(st, zid, ix == null ? -1 : +ix);
   HOLO.trifft = neu.includes(g) ? { key: mk, text: trifftText(g, e) } : null;
   if (e && e.neu){ if (neu.length) redSignal(e, "ungesehen", 0); manSignal(e, "unpassend", neu.includes("falsch") ? -0.5 : 0); experimentAbgleich(st, e); }
@@ -9638,7 +9737,7 @@ function mobSeitenBau(){
       if (wertungZu(st, k)){ wpHinweis("Diese Szene lief in der Wertungspause und bleibt ohne Wertung · ab der nächsten Szene geht es"); MOB.seitenSig = ""; mobSeiten(); return; }
       if (x.art === "plus") plusUmschalten(st, e2, x.id); else if (x.art === "hg") mangelUmschalten(st, k, x.id); else verpasstUmschalten(st, k);
       try { navigator.vibrate && navigator.vibrate(12); } catch(err){}
-      mobSeitenHinweis((x.an ? "Zurückgenommen: " : "Gewertet: ") + (x.voll || x.name) + (x.an ? "" : " " + x.pkt) + (e2.idx >= 0 ? " · Szene " + (e2.idx + 1) : ""));
+      mobSeitenHinweis((x.an ? "Zurückgenommen: " : "Gewertet: ") + (x.voll || x.name) + (x.an ? "" : " " + x.pkt) + (e2.idx >= 0 ? " · Szene " + (e2.idx + 1) : "") + wertMinHinweis(st));
       MOB.seitenSig = ""; renderHoloBar(); mobLeiste(false);
     };
   }));
@@ -11452,7 +11551,7 @@ let lastScrollKey = "";
 let TEIL_VORHER = { sid: null, ziel: null };
 function neutralWerten(st, zid, nachtrag){
   const p0 = st.teile[zid];
-  if (wpAn()) return Promise.resolve();   // 19.11.2026: Wertungspause
+  if (wpAn() || strangGehalten(st)) return Promise.resolve();   // 19.11.2026: Wertungspause; 14.12.2026: unter 4 Wertungen
   if (jeSzeneWerten(p0)){ (p0.holo.szenen || []).forEach((_, i) => neutralSzene(st, zid, i, nachtrag)); return Promise.resolve(); }
   const p = p0; if (!T || !p || !p.holo || p.neutral || teilPause(p) || (p.ohneWertung || {})[-1]) return;
   const n = p.schnitt ? schnittEnde(st, p) + 1 : p.sents.length;
@@ -11467,7 +11566,7 @@ function neutralWerten(st, zid, nachtrag){
 // Nachträglich (einmal je Strang): Teile mit Bildern, die vor dieser Regel schon gehört und hinter sich gelassen wurden, ohne Wahl → neutral.
 // Früher wurde nicht gemerkt, wie viel mit Bildern lief; gezählt wird darum jeder begonnene Teil mit Bildern, der hinter der Abspielstelle liegt.
 async function neutralNachtragen(st){
-  if (!T || !st || st.neutralNachtrag || wpAn()) return 0;   // 19.11.2026: in der Wertungspause später
+  if (!T || !st || st.neutralNachtrag || wpAn() || strangGehalten(st)) return 0;   // 19.11.2026: in der Wertungspause später
   const posI = st.pos && !st.fertig ? st.ziele.findIndex(z => z.id === st.pos.ziel) : st.ziele.length;
   let n = 0;
   for (const [i, z] of st.ziele.entries()){
@@ -11676,7 +11775,7 @@ if (S.engine === "st") ST.laden().catch(() => {});
 // bekommen eine Nummer 1…N. Jede Zelle und jeder Name zeigt auf derselben Skala 1…N je eigene Szene einen Punkt.
 function regieFolge(zeitraum){   // zeitraum (15.11.2026): nur Szenen aus Teilen vor oder ab der Umstellung auf Komplex, eigene Nummerierung
   const alle = [];
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || !p.holo.jeSzene) continue;
     (p.holo.szenen || []).forEach((sz, i) => {
       if (!sz || !sz.art || szKaputt(sz)) return; const vid = (sz.zug && sz.zug.variante) || sz.vid; if (!vid) return;
@@ -11798,7 +11897,7 @@ function turnierExtra(a){
     return `<td class="tu-geteilt${zellKlasse(g, x) ? " " + zellKlasse(g, x) : ""}"${zellAttr(g, x)} style="--cv:${farbeW(zv.n ? zv.wert : null)};--cn:${farbeW(zn.n ? zn.wert : null)}">${siegRahmen(siegVon(HV, g, x), siegVon(HN, g, x))}<div class="tu-dz">${halb(HV, g, x)}${halb(HN, g, x)}</div></td>`; }).join("") + "</tr>").join("");
   // Manager: Teile, Unpassend-Anteil (ohne Zufallsszenen), Experimente-Skala, Eichen
   const je = new Map(); let eich = { s: 0, n: 0 }, gewaehlt = { s: 0, n: 0 }, zufN = 0, szN = 0, verN = 0;
-  for (const st of Object.values(S.straenge || {})) for (const [zid, p] of Object.entries(st.teile || {})){
+  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
     if (!p || !p.holo || p.holo.modell !== "manager") continue;
     if (!(p.bildGesehen > 0) || teilNurPause(p)) continue;   // nur geladen, noch nicht gesehen (oder nur in der Wertungspause): zählt nicht
     const vid = p.holo.manZug ? p.holo.manZug.variante : "—", r = je.get(vid) || { teile: 0, bew: 0, unp: 0, exp: 0, erpN: 0, erpS: 0 }; r.teile++;
@@ -12164,7 +12263,7 @@ async function tkGemerkt(salz){ try { return await tkIdb(os => os.get(salz)) || 
 async function tkMerken(salz, key){ try { await tkIdb(os => os.put(key, salz)); } catch(e){ /* gilt dann nur bis zum Neuladen */ } }
 async function tkVergessen(){ try { await tkIdb(os => os.clear()); } catch(e){ /* nichts gemerkt */ } }
 async function tkMetaLesen(){
-  const d = await ARENA_DB.doc(TK_META).get();
+  const d = await nochmal(() => ARENA_DB.doc(TK_META).get());   // 14.12.2026: ein einzelnes 403 sperrte sonst das Turnier bis zum Neuladen
   const da = d && (typeof d.exists === "function" ? d.exists() : d.exists);
   return da ? d.data() : null;
 }
@@ -12265,6 +12364,18 @@ async function tkEntsperrenUndStarten(){
 var CHAT = null;
 const CHAT_TEIL = 12 * 1048576, CHAT_LOKAL = ["geholt", "handyVon", "handy", "chat", "offline", "offlineFehler", "laden", "kosten", "kostenLaden", "pos", "begonnen", "geoeffnet"];
 const CHAT_RECHNER_KEY = KEY + "-rechner", CHAT_FRISCH = 5 * 60000;
+/* 14.12.2026 (Rückmeldung: „Im Vorleser arbeitet die VM sehr lange“): claude.ai lehnte am Rechner auf der VM rund jede zweite Anfrage
+   mit 403 ab (Speicher, Dateiablage, auch Telemetrie). Ein einziger abgelehnter Aufruf ließ das ganze Paket scheitern; der Rechner packte
+   es jede Minute komplett neu, und hochgeladene Teile blieben verwaist liegen. Jetzt wiederholt jeder Aufruf beim Packen und Melden
+   einen Fehlschlag sofort bis zu sechsmal mit wachsender Pause (gesamt rund 40 s), bevor er als gescheitert gilt. */
+async function nochmal(fn, n){
+  n = n || 6; let letzter = null;
+  for (let i = 0; i < n; i++){
+    try { return await fn(); } catch(e){ letzter = e; if (entladen()) break; }
+    if (i < n - 1) await new Promise(ok => setTimeout(ok, [1000, 2000, 4000, 7000, 10000, 15000][i] || 15000));
+  }
+  throw letzter;
+}
 function chatInit(){
   if (CHAT) return CHAT;
   CHAT = { eingang: null, pakete: null, rechner: null, gelesenAm: 0, laeuft: new Map(), fehler: {}, holen: new Map(), assets: null,
@@ -12617,8 +12728,8 @@ async function rechnerLeben(){
   try { await ARENA_DB.doc("rechner/haupt").set(doc); CHAT.rechner = doc; } catch(e){ CHAT.lebenAm = 0; }
 }
 async function eingangSchreiben(eid, felder){
-  const ref = ARENA_DB.doc("eingang/" + eid), d = await ref.get(); if (!chatDa(d)) return false;
-  await ref.set(Object.assign({}, chatInhalt(d) || {}, felder, { am: Date.now() }));
+  const ref = ARENA_DB.doc("eingang/" + eid), d = await nochmal(() => ref.get()); if (!chatDa(d)) return false;
+  await nochmal(() => ref.set(Object.assign({}, chatInhalt(d) || {}, felder, { am: Date.now() })));
   return true;
 }
 async function eingangNehmen(){
@@ -12655,8 +12766,10 @@ function chatSchritt(st){
   const v = vorbStand(st), o = offlineStand(st), fa = st.fotoAuftrag || {}, hoch = st.chat && st.chat.hoch && st.chat.hoch.sig === chatSig(st);
   const fotos = fa.status === "da" ? "da" : fa.status === "ohne" ? "ohne" : fa.status === "wartet" ? "wartet" : "geplant";
   const schritt = hoch ? "bereit" : !textFertig(st) ? "text" : (fotos === "geplant" || fotos === "wartet") ? "fotos" : "bilder";
+  // 14.12.2026: warum ein Strang mit allen Bildern noch nicht bereit ist (vorher stand dort weiter „VM zeichnet die Bilder“)
+  const warte = schritt !== "bilder" || o.bereit ? "" : v.bild != null && v.bild < v.bildN ? "" : v.stimme == null || v.stimme < v.stimmeN ? "ton" : !o.fotosDa ? "fotos-geraet" : !v.fertig ? "text" : "";
   return { schritt, teileText: v.text + "/" + v.n, bilder: v.bild == null ? "" : v.bild + "/" + v.bildN, ton: v.stimme == null ? "" : v.stimme + "/" + v.stimmeN,
-    fotos, fotoAnzahl: (st.fotos || []).length, fertig: !!o.bereit };
+    fotos, fotoAnzahl: (st.fotos || []).length, fertig: !!o.bereit, warte };
 }
 async function rechnerFortschritt(){
   if (!istRechner()) return;
@@ -12691,7 +12804,13 @@ function chatMeldung(st, s){   // 12.12.2026 (Rückmeldung des Nutzers): in Wort
   const ton = s.ton ? (/^(\d+)\/\1$/.test(s.ton) ? "Ton fertig" : "Ton " + s.ton.replace("/", " von ") + " Sätzen") : "";
   if (s.schritt === "text") return "VM schreibt den Text: " + teil(s.teileText) + " · der Chat wartet darauf";
   if (s.schritt === "fotos") return s.fotos === "wartet" ? "Foto-Auftrag liegt bereit · der Chat sucht jetzt die Fotos" : "Text fertig · VM plant die Szenen und bestellt die Fotos";
-  if (s.schritt === "bilder") return "Chat fertig · VM zeichnet die Bilder: " + teil(s.bilder) + (ton ? " · " + ton : "") + (S.engine !== "st" ? " (Stimme Supertonic ist auf der VM aus)" : "");
+  const fertigeTeile = x => { const m = /^(\d+)\/(\d+)$/.exec(x || ""); return m ? m[1] + " von " + m[2] + " Teilen fertig" : (x || "–"); };
+  const bilderDa = /^(\d+)\/\1$/.test(s.bilder || "");
+  if (s.schritt === "bilder" && s.fertig) return "Bilder und Ton fertig · VM packt gleich das Paket für deine Geräte";
+  if (s.schritt === "bilder" && bilderDa && s.warte === "fotos-geraet") return "Bilder fertig · VM holt noch Fotos in ihren Speicher" + (ton ? " · " + ton : "");
+  if (s.schritt === "bilder" && bilderDa && s.warte === "ton") return "Bilder fertig · VM rechnet den Ton" + (ton ? ": " + ton : "") + (S.engine !== "st" ? " (Stimme Supertonic ist auf der VM aus)" : "");
+  if (s.schritt === "bilder" && bilderDa) return "Bilder fertig" + (ton ? " · " + ton : "") + " · VM wartet auf den letzten Schritt";
+  if (s.schritt === "bilder") return "Chat fertig · VM zeichnet die Bilder: " + fertigeTeile(s.bilder) + (ton ? " · " + ton : "") + (S.engine !== "st" ? " (Stimme Supertonic ist auf der VM aus)" : "");
   return "Fertig: unten auf „⬇ Holen“ tippen";
 }
 function chatFort(sid, t){ chatInit(); CHAT.laeuft.set(sid, t); chatAnzeigen(); }
@@ -12729,16 +12848,20 @@ async function paketHochladen(st){
     const vorn = new Uint8Array(9); vorn.set([86, 76, 67, 50], 0); new DataView(vorn.buffer).setUint32(4, kopf.b.length, true); vorn[8] = kopf.z;   // „VLC2“, Länge, gzip
     const ganz = new Uint8Array(9 + kopf.b.length + off); ganz.set(vorn, 0); ganz.set(kopf.b, 9); let p = 9 + kopf.b.length; for (const d of daten){ ganz.set(d, p); p += d.length; }
     const n = Math.max(1, Math.ceil(ganz.length / CHAT_TEIL)), chunks = [];
+    try { await eingangSchreiben(st.chat.eid, { meldung: `Bilder und Ton fertig · VM lädt das Paket hoch (${chatMB(ganz.length)})` }); } catch(e){ /* nur Anzeige */ }   // 14.12.2026: Stand auch am Handy; abgewartet, damit es „bereit“ nie überschreibt
+    const ref = ARENA_DB.doc("paket/" + sid);
+    let altD = null;
     try {
       for (let i = 0; i < n; i++){
         chatFort(sid, `Lädt hoch: Teil ${i + 1} von ${n} (${(ganz.length / 1048576).toFixed(1).replace(".", ",")} MB)`);
-        const r = await as.upload(chatZip("vorleser-" + String(sid).replace(/[^A-Za-z0-9_-]/g, "") + "-" + (i + 1) + ".bin", ganz.subarray(i * CHAT_TEIL, Math.min(ganz.length, (i + 1) * CHAT_TEIL))));
+        const r = await nochmal(() => as.upload(chatZip("vorleser-" + String(sid).replace(/[^A-Za-z0-9_-]/g, "") + "-" + (i + 1) + ".bin", ganz.subarray(i * CHAT_TEIL, Math.min(ganz.length, (i + 1) * CHAT_TEIL)))));
         chunks.push(r.id);
       }
-    } catch(e){ for (const id of chunks) try { await as.delete(id); } catch(x){} throw e; }   // halbes Paket nie stehen lassen
-    const ref = ARENA_DB.doc("paket/" + sid), alt = await ref.get(), altD = chatDa(alt) ? chatInhalt(alt) : null;
-    await ref.set({ titel: st.titel || sid, teile: active(st).filter(z => !z.entfernt).length, saetze: saetze.length, fehlt, pcm, mp3, chunks, bytes: ganz.length, version, am: Date.now(), von: chatGeraet(), eingang: st.chat.eid, fotos: fotos.length, bereit: true });
-    if (altD) for (const id of altD.chunks || []) try { await as.delete(id); } catch(e){ /* alte Teile */ }
+      chatFort(sid, "Paket wird eingetragen …");
+      const alt = await nochmal(() => ref.get()); altD = chatDa(alt) ? chatInhalt(alt) : null;
+      await nochmal(() => ref.set({ titel: st.titel || sid, teile: active(st).filter(z => !z.entfernt).length, saetze: saetze.length, fehlt, pcm, mp3, chunks, bytes: ganz.length, version, am: Date.now(), von: chatGeraet(), eingang: st.chat.eid, fotos: fotos.length, bereit: true }));
+    } catch(e){ for (const id of chunks) try { await nochmal(() => as.delete(id), 3); } catch(x){} throw e; }   // halbes Paket nie stehen lassen; 14.12.2026: auch wenn erst das Eintragen scheitert (vorher blieben die Teile verwaist liegen)
+    if (altD) for (const id of altD.chunks || []) if (!chunks.includes(id)) try { await nochmal(() => as.delete(id), 3); } catch(e){ /* alte Teile */ }
     await chatBasisAblegen(sid, strang);
     st.chat.hoch = { version, am: Date.now(), sig, bytes: ganz.length, fehlt, pcm, mp3, saetze: saetze.length };
     delete CHAT.fehler[sid]; save(true);
@@ -12748,7 +12871,7 @@ async function paketHochladen(st){
   } catch(e){
     if (entladen()) return;
     CHAT.fehler[sid] = { text: String((e && (e.message || e.code)) || e).slice(0, 160), am: Date.now() };
-    try { await eingangSchreiben(st.chat.eid, { meldung: "Hochladen scheiterte, neuer Versuch in einer Minute: " + CHAT.fehler[sid].text }); } catch(x){}
+    try { await eingangSchreiben(st.chat.eid, { meldung: "Bilder und Ton fertig · Hochladen scheiterte trotz 6 Versuchen, die VM versucht es in einer Minute neu (" + CHAT.fehler[sid].text + ")" }); } catch(x){}
   } finally { CHAT.laeuft.delete(sid); chatAnzeigen(); }
 }
 
@@ -13206,26 +13329,6 @@ if (window.HOER){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", pillSetzen); else pillSetzen();
 }
 
-/* 14.12.2026 (P16): Einmalig die Pause-Vermerke aufheben, die die feste Pause geholter Stränge in der App gesetzt hat; sonst blieben
-   schon gehörte Szenen beim erneuten Hören ohne Wertungsknöpfe. Nur, wenn die echte ⏸ Wertungspause aus ist; danach nie wieder. */
-(function vmPauseVermerkeAufheben(){
-  const K = "vorleser_app_pause_frei";
-  try { if (!window.HOER || localStorage.getItem(K) === "1") return; } catch(e){ return; }
-  try {
-    if (WP && WP.an) return;
-    let n = 0;
-    for (const st of Object.values(S.straenge || {})){
-      if (!geholtVon(st)) continue;
-      for (const p of Object.values(st.teile || {})){
-        if (!p) continue;
-        if (p.pause){ delete p.pause; n++; }
-        for (const sz of ((p.holo && p.holo.szenen) || [])) if (sz && sz.pause){ delete sz.pause; n++; }
-      }
-    }
-    if (n) save(true);
-    localStorage.setItem(K, "1");
-  } catch(e){ /* beim nächsten Start erneut */ }
-})();
 document.addEventListener("click", async ev => {
   const t = ev.target && ev.target.closest ? ev.target.closest("[data-chatholen],[data-chatloeschfrage],[data-chatloeschen],[data-chatloeschnein],[data-rechner],[data-open-chat],#chatStart,#chatKopie,[data-chatlink]") : null; if (!t) return;
   if (t.dataset.chatlink){ setTimeout(() => { VIEW.chatWahl = null; VIEW.msg = "💬 Neuer Chat geöffnet? Dort Opus wählen, den Strang unter den Auftrag einfügen und senden. Öffnet sich nichts, tipp noch einmal auf „💬 Per Chat auf alle Geräte“ und dann auf „📋 Kopieren“."; VIEW.msgKind = "ok"; try { renderList(); } catch(e){} }, 1500); return; }   // Link öffnet den Chat
@@ -13294,7 +13397,7 @@ zeigeTokens();
     // 15.11.2026: Das Turnier startet nur mit Schlüssel; es liest und schreibt seine Daten verschlüsselt (siehe tkBeschaffen).
     TURNIER_START = async key => {
       const krypto = { zu: o => tkZu(key, o), auf: x => tkAuf(key, x) };
-      try { T = await window.Turnier.start({ db: AUSGANG.huelle(db, { krypto, nachher: async () => { if (T && typeof T.laden === "function") await T.laden(); } }), sample: SAMPLE_BILD,   /* 02.12.2026: ⇅ Ausgang – Wertungen auch offline, Senden bei der nächsten Verbindung */ app: "Erzähler · Vorleser", url: "https://claude.ai/artifact/BkfRWNzxDrXMJxeS44hYvG", daten: {}, material, arten: SZ_ARTEN.map(a => a.id), ohneNachwirkung: true, gesehenAb: gesehenAb(), krypto, verschluesselt: true, artNamen: Object.fromEntries(SZ_ARTEN.map(a => [a.id, a.name])), messZusatz: sid => sid === "regie" ? regieZusatz() : sid === "manager" ? managerZusatz() : sid === "redaktion" ? redaktionZusatz() : sid === STUDIO_SID ? studioZusatz() : null }); gesehenNachholen(); } catch(e){ T = null; }
+      try { T = turnierSperreEinbauen(await window.Turnier.start({ db: AUSGANG.huelle(db, { krypto, nachher: async () => { if (T && typeof T.laden === "function") await T.laden(); } }), sample: SAMPLE_BILD,   /* 02.12.2026: ⇅ Ausgang – Wertungen auch offline, Senden bei der nächsten Verbindung */ app: "Erzähler · Vorleser", url: "https://claude.ai/artifact/BkfRWNzxDrXMJxeS44hYvG", daten: {}, material, arten: SZ_ARTEN.map(a => a.id), ohneNachwirkung: true, gesehenAb: gesehenAb(), krypto, verschluesselt: true, artNamen: Object.fromEntries(SZ_ARTEN.map(a => [a.id, a.name])), messZusatz: sid => sid === "regie" ? regieZusatz() : sid === "manager" ? managerZusatz() : sid === "redaktion" ? redaktionZusatz() : sid === STUDIO_SID ? studioZusatz() : null })); gesehenNachholen(); } catch(e){ T = null; }
       return T;
     };
     // 11.12.2026 (Wunsch des Nutzers), seit 12.12.2026: Ein Handy mit nur geholten Strängen („📨 aus dem Chat“) wertet nicht;
