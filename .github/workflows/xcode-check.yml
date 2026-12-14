@@ -1,0 +1,22 @@
+# Zeigt die installierten Xcode-Versionen und SDKs auf einem Mac-Rechner von GitHub.
+name: Xcode-Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac-Rechner"
+        required: false
+        default: macos-15
+
+jobs:
+  xcode:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 15
+    steps:
+      - run: |
+          ls /Applications | grep Xcode
+          xcode-select -p
+          xcodebuild -version
+          xcodebuild -showsdks
+          for x in /Applications/Xcode_*.app; do echo "== $x"; DEVELOPER_DIR=$x/Contents/Developer xcrun --sdk iphoneos --show-sdk-version 2>/dev/null; done
