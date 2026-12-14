@@ -534,8 +534,15 @@ html.mobil,html.mobil body{overflow:hidden;overscroll-behavior:none}
 .holo.mobil .mob-seite button[aria-pressed="true"]{background:#F28C28;border-color:#F28C28;color:#1B1205;font-weight:700}
 .holo.mobil .mob-seite button:active{transform:scale(.95)}
 .holo.mobil .mob-seite.zu button{opacity:.42}
-.holo.mobil.seiten-platz .holo-buehne>svg.h2d,.holo.mobil.seiten-platz .holo-buehne>canvas{left:var(--seite,0px);right:auto;width:calc(100% - 2 * var(--seite,0px))}
-.holo.mobil.seiten-platz .holo-ut{width:calc(100% - 2 * var(--seite,0px) - 16px)}
+.holo.mobil .wert-wahl{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:70;max-width:calc(100% - 32px);background:rgba(12,14,18,.92);color:#ECE7DF;border-radius:16px;padding:8px 12px;pointer-events:none;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.wert-wahl .ww-kopf{font-size:.72rem;opacity:.8;margin-bottom:6px}
+.wert-wahl .ww-reihe{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.wert-wahl.pos .ww-reihe{flex-direction:row-reverse}
+.wert-wahl .ww{border:1.5px solid #4A5361;border-radius:999px;padding:4px 10px;font-size:.8rem;white-space:nowrap;opacity:.75}
+.wert-wahl.neg .ww{border-color:#A8574A}.wert-wahl.pos .ww{border-color:#4F8F6A}
+.wert-wahl .ww.an{background:rgba(242,140,40,.22)}
+.wert-wahl .ww.jetzt{opacity:1;background:#F28C28;border-color:#F28C28;color:#1B1205;font-weight:700;transform:scale(1.08)}
+.wert-wahl .ww-fuss{font-size:.75rem;margin-top:6px}
 .holo.mobil .mob-seite.schmal:not([hidden]){padding:6px 2px;gap:8px}
 .holo.mobil .mob-seite.schmal button{min-height:54px;padding:4px 1px;border-radius:12px}
 .holo.mobil .mob-seite.schmal button .nm{display:none}
@@ -9035,7 +9042,9 @@ function holoEl(){
     <div class="holo-tu" id="holoTu" hidden><span class="lbl" id="holoTuKopf"></span><div class="reihe" id="holoTuLeiste"></div></div>
     <div class="holo-ziele" id="holoZiele" aria-label="Ziele"></div>`;
   el.addEventListener("pointerdown", e => { mobWischStart(e); mobLeisteTipp(e); }, true);   // 13.12.2026: Tipp holt die ausgeblendete Leiste
-  el.addEventListener("pointerup", e => mobWischEnde(e), true);   // 13.12.2026: Wischen nach links spult vor, nach rechts zurück
+  el.addEventListener("pointerup", e => mobWischEnde(e), true);
+  el.addEventListener("pointermove", e => wertWischZug(e), true);
+  el.addEventListener("pointercancel", () => { if (MOB.wisch && MOB.wisch.wert){ MOB.wisch = null; wertWischWeg(); } }, true);   // 13.12.2026: Wischen nach links spult vor, nach rechts zurück
   el.addEventListener("pointercancel", () => { MOB.wisch = null; if (MOB.lwWarte){ MOB.lwWarte = false; mobLeiste(true); } }, true);
   el.addEventListener("touchmove", e => { if (mobilAn() && e.target && e.target.closest && e.target.closest("#holoBuehne") && e.cancelable) e.preventDefault(); }, { passive: false });
   el.addEventListener("click", e => { if (Date.now() - MOB.lwSchluck < 700){ e.preventDefault(); e.stopPropagation(); MOB.lwSchluck = 0; } }, true);
@@ -9647,8 +9656,12 @@ function mobWischStart(e){
   if (!mobilAn() || !HOLO.el || !e.target || !e.target.closest) return;
   if (!e.target.closest("#holoBuehne") || e.target.closest(".mob-seite") || HOLO.el.querySelector("#mobSheet") || MOB.halt) return;
   MOB.wisch = { x: e.clientX, y: e.clientY, t: Date.now() };
+  if (window.HOER){ try { MOB.seitenSig = ""; mobSeiten(); if (MOB.wertWisch) MOB.wisch.wert = true; } catch(x){ /* ohne Wertung wie bisher */ } }
 }
 function mobWischEnde(e){
+  const w0 = MOB.wisch;
+  if (w0 && w0.wert && w0.an){ MOB.wisch = null; MOB.lwWarte = false; MOB.lwSchluck = Date.now(); e.stopPropagation(); wertWischEnde(w0); return; }
+  if (w0 && w0.wert) wertWischWeg();
   const w = MOB.wisch; MOB.wisch = null;
   const warte = MOB.lwWarte; MOB.lwWarte = false;
   if (w && mobilAn()){
@@ -9672,13 +9685,13 @@ function mobilAn(){ return !!(S.mobil && VIEW.sid && S.buehne); }
    ein zweiter Tipp nimmt die Wertung zurück. Eine so gewertete Szene hält an ihrem Ende nicht mehr zur Bewertung an.
    Ist der Rand schmaler als MOB_SEITE_MIN (hochkant, schmale Fenster), bleiben die Seiten leer. Während der Bewertungsebene,
    in der Wertungspause und ohne Bilder zum laufenden Teil stehen keine Knöpfe. */
-const MOB_SEITE_MIN = window.HOER ? 40 : 52, MOB_SEITE_MIN_H = 70, MOB_SEITE_VOLL = 52, MOB_SEITE_PLATZ = 60;
+const MOB_SEITE_MIN = window.HOER ? 40 : 52, MOB_SEITE_MIN_H = 70, MOB_SEITE_VOLL = 52;
 function mobSeiten(){ try { mobSeitenBau(); } catch(x){ /* Seitenknöpfe dürfen die Bühne nie stören */ } }
 function mobSeitenBau(){
   const el = HOLO.el; if (!el) return;
   const bu = el.querySelector("#holoBuehne"), L = el.querySelector("#mobSeiteL"), R = el.querySelector("#mobSeiteR"); if (!bu || !L || !R) return;
   const leer = () => { if (!L.hidden || !R.hidden || L.innerHTML || R.innerHTML){ L.hidden = R.hidden = true; L.innerHTML = R.innerHTML = ""; } MOB.seitenSig = "";
-    el.classList.remove("seiten-hoch", "seiten-platz"); bu.style.removeProperty("--seite"); const u = el.querySelector("#holoUT"); if (u && u.style.bottom) u.style.bottom = ""; };
+    el.classList.remove("seiten-hoch"); MOB.wertWisch = null; const u = el.querySelector("#holoUT"); if (u && u.style.bottom) u.style.bottom = ""; };
   const st = curStrand();
   if (!st || !mobilAn() || MOB.halt || el.querySelector("#mobSheet")) return leer();
   let e = null; try { e = einheitJetzt(st); } catch(x){ e = null; }
@@ -9689,10 +9702,10 @@ function mobSeitenBau(){
   const echtePause = !!(WP && WP.an), szeneZu = !wpAn() && !!T && wertungZu(st, e.key), blass = echtePause || szeneZu;
   // Quer: Rand links und rechts vom 16:9-Bild. Hochkant (13.12.2026, Wunsch des Nutzers): positive Knöpfe über, negative unter dem Bild.
   const w = bu.clientWidth, h = bu.clientHeight, randQ = Math.floor((w - h * 16 / 9) / 2), randH = Math.floor((h - w * 9 / 16) / 2);
-  const hoch = randQ < MOB_SEITE_MIN && randH >= MOB_SEITE_MIN_H;
-  const platz = !!(window.HOER && h && !hoch && w > h && randQ < MOB_SEITE_PLATZ), rand = hoch ? randH : platz ? MOB_SEITE_PLATZ : randQ;
-  if (!h || (!hoch && rand < MOB_SEITE_MIN)) return leer();
-  el.classList.toggle("seiten-platz", platz); if (platz) bu.style.setProperty("--seite", rand + "px"); else bu.style.removeProperty("--seite");
+  const hoch = randQ < MOB_SEITE_MIN && randH >= MOB_SEITE_MIN_H, rand = hoch ? randH : randQ;
+  const wisch = !!(window.HOER && h && !hoch && w > h);
+  if (!wisch) MOB.wertWisch = null;
+  if (!h || (!wisch && !hoch && randQ < MOB_SEITE_MIN)) return leer();
   const k = e.key, plus = ((st.holoPlus || {})[k] || {}).gruende || [], neg = ((st.holoMaengel || {})[k] || {}).gruende || [], vp = !!(st.holoVerpasst || {})[k];
   // 13.12.2026 (Wunsch des Nutzers): Zeigt die Szene ein Bild (aus dem Netz oder im Foto-Chat gezeichnet), stehen nur die Wertungen
   // für dieses Bild, wie sie auch die Bewertungsebene für solche Szenen anbietet; die allgemeinen (Unpassend, Verpasste Gelegenheit,
@@ -9716,6 +9729,7 @@ function mobSeitenBau(){
       rechts.push({ art: "plus", id, sy: x.symbol || "+", name: x.name, voll: x.name, pkt: punktText(x), an: plus.includes(id) });
     }
   }
+  if (wisch){ MOB.wertWisch = { st, k, links, rechts, blass }; if (!L.hidden || !R.hidden || L.innerHTML || R.innerHTML){ L.hidden = R.hidden = true; L.innerHTML = R.innerHTML = ""; } el.classList.remove("seiten-hoch"); MOB.seitenSig = ""; return; }
   const sig = [k, rand, hoch, e.p.holo.am, blass, JSON.stringify(links), JSON.stringify(rechts)].join("|");
   if (sig === MOB.seitenSig && !L.hidden) return;
   MOB.seitenSig = sig;
@@ -9747,6 +9761,51 @@ function mobSeitenBau(){
   }));
 }
 // Stehen die Wertungsknöpfe an den Seiten (quer), wird wie am Laptop gewertet: kein Halt am Szenenende, ohne Tipp zählt die Szene neutral
+/* P19 (14.12.2026, Wunsch des Nutzers): Wertung per Wischen in der App, quer. Rechts ziehen: negative Wertungen nacheinander, links ziehen: positive.
+   Oben nur während des Wischens die Reihe dieser Seite (aktuelle hervorgehoben, gewertete mit ✓); Loslassen wertet die aktuelle. */
+const WW_START = 24, WW_SCHRITT = 70;
+function wertWischWeg(){ try { const o = HOLO.el && HOLO.el.querySelector("#wertWahl"); if (o) o.remove(); } catch(e){ /* nichts zu entfernen */ } }
+function wertWischZug(e){
+  const w = MOB.wisch, ww = MOB.wertWisch; if (!w || !w.wert || !ww) return;
+  const dx = e.clientX - w.x, dy = e.clientY - w.y;
+  if (!w.an){ if (Math.abs(dx) < WW_START || Math.abs(dx) < Math.abs(dy) * 1.3) return; w.an = true; }
+  const seite = dx > 0 ? "neg" : "pos", liste = seite === "neg" ? ww.links : ww.rechts, weg = Math.abs(dx) - WW_START;
+  const idx = weg < 0 || !liste.length ? -1 : Math.min(liste.length - 1, Math.floor(weg / WW_SCHRITT));
+  if (w.seite !== seite || w.idx !== idx){
+    if (w.idx !== undefined && idx >= 0) try { navigator.vibrate && navigator.vibrate(8); } catch(x){ /* ohne Vibration */ }
+    w.seite = seite; w.idx = idx; wertWischZeigen(ww, seite, idx);
+  }
+  if (e.cancelable) e.preventDefault();
+}
+function wertWischZeigen(ww, seite, idx){
+  const el = HOLO.el; if (!el) return;
+  try { el.querySelectorAll(".mob-seite-tipp").forEach(t => t.remove()); const wh = document.getElementById("wpHinweis"); if (wh) wh.remove(); } catch(x){ /* keine alten Hinweise */ }   // ältere Hinweise oben verdecken die Reihe nicht
+  let o = el.querySelector("#wertWahl");
+  if (!o){ o = document.createElement("div"); o.id = "wertWahl"; o.setAttribute("role", "status"); o.setAttribute("aria-live", "polite"); el.appendChild(o); }
+  o.className = "wert-wahl " + seite;
+  const liste = seite === "neg" ? ww.links : ww.rechts, andere = (seite === "neg" ? ww.rechts : ww.links).filter(y => y.an);
+  const x = idx >= 0 ? liste[idx] : null;
+  const fuss = !liste.length ? "Für diese Szene gibt es hier keine Wertung" : !x ? "Loslassen: nichts werten" : (x.an ? "Loslassen nimmt „" + (x.voll || x.name) + "“ zurück" : "Loslassen wertet „" + (x.voll || x.name) + "“");
+  o.innerHTML = `<div class="ww-kopf">${seite === "neg" ? "Negativ werten · weiter nach rechts ziehen" : "Positiv werten · weiter nach links ziehen"}</div>` +
+    `<div class="ww-reihe">${liste.map((y, i) => `<span class="ww${i === idx ? " jetzt" : ""}${y.an ? " an" : ""}">${y.an ? "✓ " : ""}${esc(y.sy)} ${esc(y.voll || y.name)} <small>${esc(y.pkt)}</small></span>`).join("")}</div>` +
+    `<div class="ww-fuss">${esc(fuss)}${andere.length ? " · Schon gewertet: " + esc(andere.map(y => y.sy + " " + (y.voll || y.name)).join(", ")) : ""}${ww.blass ? " · ⏸ Wertungspause ist an" : ""}</div>`;
+}
+async function wertWischEnde(w){
+  wertWischWeg();
+  const ww = MOB.wertWisch; if (!ww) return;
+  const liste = w.seite === "neg" ? ww.links : ww.rechts, x = w.idx >= 0 ? liste[w.idx] : null;
+  if (!x){ mobSeitenHinweis("Nicht gewertet"); return; }
+  const st = ww.st, k = ww.k;
+  if (WP && WP.an){ wpHinweis("⏸ Wertungspause ist an · über ◎ Ziele abschalten"); return; }
+  if (!T || chatOhneWertung()){ await chatWertungEinschalten(); if (!T || chatOhneWertung()) return; }
+  const s2 = curStrand(), e2 = s2 === st ? einheitJetzt(st) : null;
+  if (!e2 || e2.key !== k){ mobSeitenHinweis("Die Szene ist inzwischen weiter · nichts gewertet, bitte noch einmal wischen"); return; }
+  if (wertungZu(st, k)){ wpHinweis("Diese Szene lief in der Wertungspause und bleibt ohne Wertung · ab der nächsten Szene geht es"); return; }
+  if (x.art === "plus") plusUmschalten(st, e2, x.id); else if (x.art === "hg") mangelUmschalten(st, k, x.id); else verpasstUmschalten(st, k);
+  try { navigator.vibrate && navigator.vibrate(12); } catch(err){ /* ohne Vibration */ }
+  mobSeitenHinweis((x.an ? "Zurückgenommen: " : "Gewertet: ") + (x.voll || x.name) + (x.an ? "" : " " + x.pkt) + (e2.idx >= 0 ? " · Szene " + (e2.idx + 1) : "") + wertMinHinweis(st));
+  MOB.seitenSig = ""; renderHoloBar(); mobLeiste(false);
+}
 function mobSeitenAktiv(){ try { const L = HOLO.el && HOLO.el.querySelector("#mobSeiteL"), R = HOLO.el && HOLO.el.querySelector("#mobSeiteR"); return !!(mobilAn() && ((R && !R.hidden) || (L && !L.hidden))); } catch(e){ return false; } }
 function mobSeitenHinweis(text){
   if (!HOLO.el) return;
