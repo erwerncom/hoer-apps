@@ -1,0 +1,27 @@
+{
+  "name": "tonpaar",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "vitest run --root web",
+    "dev": "vite web",
+    "recht": "node web/scripts/recht.mjs",
+    "build": "node web/scripts/recht.mjs && tsc --noEmit -p web && vite build web",
+    "sync": "npm run build && cap sync ios"
+  },
+  "type": "module",
+  "private": "true",
+  "dependencies": {
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

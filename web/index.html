@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tonpaar</title>
+<style>
+/* VOICE spielerisch und ruhig: ein tägliches Hörrätsel, das man in drei Minuten spielt
+   IDEA ein Notizblock für Melodien: cremefarbenes Papier, schwarze Tinte, ein gelber Marker für das, was gerade klingt
+   PICTURE die Tonlinie selbst: Punkte auf Höhe ihrer Töne, verbunden, jeder leuchtet beim Abspielen gelb auf
+   COLOUR Papier #f7f4ec, Tinte #101418, Marker #ffd84a; nachts Schiefer #151a21 mit hellem Papierweiß
+   TYPE Systemschrift (offline, kein Webfont), Titel 800, Text 400/600
+   LAYOUT eine Spalte wie am iPhone, max. 460 px, auf breiten Schirmen als Gerät auf einer Fläche */
+:root{color-scheme:light dark;--bg:light-dark(#e9e3d3,#0b0e12);--pap:light-dark(#f7f4ec,#151a21);--card:light-dark(#ffffff,#1c232c);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6675,#9aa4b2);--line:light-dark(#e2dccb,#2b333d);--dash:light-dark(#cfc7b4,#3b4552);--y:#ffd84a;--yi:#101418;--ok:light-dark(#1f6b3f,#7ed79f);--no:light-dark(#a3261e,#ff9a90);--btn:light-dark(#101418,#eef1f4);--btni:light-dark(#ffffff,#101418)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;touch-action:manipulation}
+:root{--ts:1}
+button,.pill,.big,.primary,.secondary,.icon,.slot,.bub,.fig,.week{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(16px*var(--ts))/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#app{max-width:460px;margin:0 auto;min-height:100%;background:var(--pap);padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:flex;flex-direction:column}
+@media(min-width:600px){body{padding:28px 0}#app{min-height:calc(100% - 56px);border-radius:36px;box-shadow:0 30px 60px -30px rgba(0,0,0,.45),0 0 0 10px light-dark(#101418,#000)}}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+h1{font-size:calc(34px*var(--ts));line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:calc(20px*var(--ts));line-height:1.25;margin:4px 0 10px;font-weight:700;text-wrap:balance}
+p{margin:0 0 10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 14px}
+.sub{color:var(--mut);font-size:calc(14px*var(--ts));margin:4px 0 0}
+.icon{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);font-weight:800;font-size:calc(18px*var(--ts));display:flex;align-items:center;justify-content:center;flex:none;background:var(--card)}
+.crumb{display:flex;align-items:center;gap:8px;font-size:calc(14px*var(--ts));color:var(--mut)}
+.prog{display:flex;gap:4px;margin:0 0 14px}
+.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.prog i.d{background:var(--ink)}.prog i.x{background:var(--mut)}.prog i.c{background:var(--y)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;display:flex;flex-direction:column;flex:1}
+.lbl{font-size:calc(13px*var(--ts));font-weight:700;color:light-dark(#8a6a00,#ffd84a)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);font-weight:700;white-space:nowrap;background:var(--card)}
+.pill[aria-pressed=true]{background:var(--btn);color:var(--btni);border-color:var(--btn)}
+.center{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.bubbles{display:flex;justify-content:center;gap:12px;margin:18px 0 6px}
+.bub{width:34px;height:34px;border-radius:50%;background:var(--line);transition:transform .12s,background .12s}
+.bub.on{background:var(--y);transform:scale(1.25)}
+.slots{display:flex;gap:8px;justify-content:center;margin:14px 0 6px;flex-wrap:wrap}
+.slot{width:46px;height:54px;border-radius:12px;border:2px dashed var(--dash);display:flex;align-items:center;justify-content:center;font-size:calc(24px*var(--ts));font-weight:800}
+.slot.f{border:2px solid var(--btn);background:var(--btn);color:var(--btni)}
+.slot.n{border-color:#d9a400;background:light-dark(#fff5cc,#3a3214)}
+.hint{color:var(--mut);font-size:calc(14px*var(--ts));text-align:center;margin:4px 0}
+.ans{display:grid;gap:8px;margin-top:auto;padding-top:14px}
+.ans.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.ans.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.big{min-height:64px;border-radius:16px;background:var(--btn);color:var(--btni);font-weight:800;font-size:calc(17px*var(--ts));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1}
+.big .sym{font-size:calc(24px*var(--ts))}
+.big:active{transform:scale(.97)}
+.big:disabled{opacity:.35}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.ghost{min-height:44px;padding:0 10px;color:var(--mut);font-weight:600}
+.primary{min-height:56px;border-radius:16px;background:var(--y);color:var(--yi);font-weight:800;font-size:calc(17px*var(--ts));width:100%}
+.secondary{min-height:52px;border-radius:16px;border:1.5px solid var(--ink);font-weight:700;width:100%}
+.fb{display:flex;align-items:center;gap:10px;font-weight:800;font-size:calc(19px*var(--ts));margin:2px 0 6px}
+.fb .m{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.fb.ok{color:var(--ok)}.fb.ok .m{background:var(--ok)}.fb.no{color:var(--no)}.fb.no .m{background:var(--no)}
+.fig{width:100%;margin:6px 0}.fig svg{display:block;width:100%;height:auto}
+.dot{fill:var(--ink);transition:r .12s}.dot.on{fill:#d9a400}
+.ln{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sy{font-size:calc(15px*var(--ts));font-weight:800;fill:var(--ink);text-anchor:middle}
+.sy.bad{fill:var(--no);font-size:calc(12px*var(--ts));font-weight:700}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 16px 10px;margin-bottom:14px}
+.hero .cap{font-size:calc(13px*var(--ts));color:var(--mut);display:flex;justify-content:space-between}
+.stack{display:grid;gap:10px;margin-bottom:16px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:calc(12px*var(--ts));color:var(--mut)}
+.week b{display:block;margin:4px auto 0;width:26px;height:26px;border-radius:50%;border:2px solid var(--dash)}
+.week b.p{background:var(--ink);border-color:var(--ink)}.week b.t{border-color:#d9a400}
+.wk{font-size:calc(14px*var(--ts));margin:8px 0 0;text-align:center}
+.links{display:flex;justify-content:center;gap:4px;margin-top:auto;padding-top:14px;flex-wrap:wrap}
+.score{font-size:calc(52px*var(--ts));font-weight:800;line-height:1;margin:6px 0 2px}
+.marks{display:grid;gap:6px;margin:10px 0}
+.marks div{display:flex;justify-content:space-between;align-items:center;font-size:calc(14px*var(--ts));color:var(--mut)}
+.marks span.s{letter-spacing:3px;color:var(--ink);font-weight:800}
+.share{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0}
+.share pre{margin:0 0 8px;font-family:inherit;font-weight:700;font-size:calc(18px*var(--ts));line-height:1.45;letter-spacing:.06em;white-space:pre-wrap;user-select:all;-webkit-user-select:all}
+.msg{font-size:calc(13px*var(--ts));color:var(--mut);min-height:18px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.sec{border-top:1px solid var(--line);padding:16px 0}
+.sec h2{margin-top:0}
+.st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.st div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.st b{display:block;font-size:calc(24px*var(--ts));font-weight:800}
+.st span{font-size:calc(12px*var(--ts));color:var(--mut)}
+.bar{display:grid;grid-template-columns:6em minmax(0,1fr) 3.8em;gap:8px;align-items:center;font-size:calc(14px*var(--ts));margin:6px 0}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i em{display:block;height:100%;background:var(--ink)}
+.bar .n{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.steps{display:flex;gap:6px;justify-content:center;margin:4px 0 14px}
+.steps i{width:8px;height:8px;border-radius:50%;background:var(--line)}.steps i.on{background:var(--ink)}
+.muted{color:var(--mut);font-size:calc(14px*var(--ts))}
+.legal{font-size:calc(15px*var(--ts));line-height:1.5;overflow-wrap:anywhere}
+.legal h2{margin-top:18px}.legal ul{padding-left:20px;margin:0 0 10px}.legal details{border-top:1px solid var(--line);padding:8px 0}
+.legal summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+h1:focus{outline:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){.bub,.dot,.big{transition:none}.bub.on{transform:none}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<div id="live" class="sr" aria-live="assertive"></div>
+<script type="module">
+import { Native } from "./src/native.ts";
+import { RECHT } from "./src/recht.generated.ts";
+const NV = await Native.laden();
+{
+/* ============================================================
+   Tonpaar · spielbare Vorlage für die Bauaufträge 1–6
+   Jeder Abschnitt entspricht einem Baustein aus auftrag/bausteine/.
+   Keine Anfrage an fremde Server, keine Daten, keine Schriften von außen.
+   ============================================================ */
+
+/* ===== Adapter: Speicher (später Capacitor Preferences) ===== */
+const Speicher = {
+  mem: {},
+  get(k, d) { if (k in NV) { try { return JSON.parse(NV[k]); } catch (e) { /* defekt: weiter */ } } try { const v = localStorage.getItem('tonpaar.' + k); return v == null ? (k in this.mem ? this.mem[k] : d) : JSON.parse(v); } catch (e) { return k in this.mem ? this.mem[k] : d; } },
+  set(k, v) { this.mem[k] = v; Native.speichern(k, JSON.stringify(v)); try { localStorage.setItem('tonpaar.' + k, JSON.stringify(v)); } catch (e) { /* Speicher gesperrt: Wert bleibt bis zum Schließen im Arbeitsspeicher */ } }
+};
+
+/* ===== Adapter: Haptik (später Capacitor Haptics; iPhone-Safari kann nicht vibrieren) ===== */
+const Haptik = {
+  stoss(stil) {
+    try {
+      if (S.haptik === false) return;
+      if (Native.app) { Native.haptik(stil); return; }
+      if (navigator.vibrate) navigator.vibrate(stil === 'HEAVY' ? [30, 40, 30] : stil === 'MEDIUM' ? 18 : 8);
+    } catch (e) { /* ohne Haptik weiter */ }
+  },
+  tipp() { this.stoss('LIGHT'); }, richtig() { this.stoss('MEDIUM'); }, falsch() { this.stoss('HEAVY'); }
+};
+
+/* ===== Texte Deutsch und Englisch ===== */
+const TEXT = {
+  de: {
+    appSub: 'Tägliches Hörrätsel', start: 'Tagesrunde starten', resume: 'Tagesrunde fortsetzen', seeResult: 'Heutiges Ergebnis',
+    practice: 'Freies Üben', week: 'Diese Woche: {n} von 7 Tagen', howto: "So geht's", stats: 'Statistik', info: 'Info',
+    imprint: 'Impressum', privacy: 'Datenschutz', lang: 'Sprache', today: 'Deine Tageslinie', notYet: 'noch offen',
+    qOf: 'Frage {i} von {n}', daily: 'Tagesrunde', s1: 'Stufe 1 · Tonpaar', s2: 'Stufe 2 · Schritt oder Sprung', s3: 'Stufe 3 · Tonlinie',
+    q1: 'Ist der zweite Ton tiefer, gleich oder höher?', q2: 'Ein Schritt zum Nachbarton oder ein Sprung weiter weg?', q3: 'Wohin geht die Melodie? {t} Töne, {s} Schritte.',
+    low: 'Tiefer', same: 'Gleich', high: 'Höher', step: 'Schritt', leap: 'Sprung', stepHint: 'Schritt: höchstens ein Ganzton · Sprung: weiter',
+    replay: 'Nochmal hören', back: 'Zurück', check: 'Prüfen', next: 'Weiter', toResult: 'Zum Ergebnis', slotHint: 'Schritt {k}: höher, tiefer oder gleich?',
+    right: 'Richtig', wrong: 'Daneben', listen: 'Anhören', yours: 'deins', was: 'Es war: {a}', semis: '{n} Halbtöne', semi1: '1 Halbton', interval: 'Intervall: {n}',
+    resTitle: 'Runde geschafft', resOf: 'von {n} richtig', shareTitle: 'Zum Weitergeben', copy: 'Teilen', copied: 'Kopiert.', copyFail: 'Kopieren ging hier nicht. Tippe auf den Text, um ihn zu markieren.',
+    shareNote: 'Deine Linie steigt bei jedem Treffer und fällt bei jedem Fehler. Sie verrät keine Lösung.', home: 'Zur Startseite', tomorrow: 'Morgen gibt es zehn neue Rätsel, für alle dieselben.',
+    nextQ: 'Nächstes Rätsel', mixed: 'Gemischt', practiceScore: 'In dieser Übung: {r} von {n}',
+    skip: 'Überspringen', stepOf: 'Karte {i} von {n}', i1t: 'Hör zu', i1: 'Tippe auf den Knopf. Du hörst zwei Töne nacheinander.', playDemo: 'Töne abspielen', hearQ: 'Hörst du die Töne?', yes: 'Ja', no: 'Nein',
+    muteHelp: 'Prüfe den Stummschalter an der Seite des iPhones und drehe die Lautstärke auf. Dann noch einmal abspielen.',
+    i2t: 'Antworte', i2: 'War der zweite Ton tiefer, gleich oder höher? Hör so oft du willst.', i3t: 'Lies die Linie',
+    i3: 'Später hörst du mehrere Töne und legst ihren Verlauf mit ▲ ▼ = nach, ganz ohne Klavier und Notennamen. Nach jeder Antwort siehst du, wie es klang.', go: 'Los geht’s',
+    stPlayed: 'Tage gespielt', stAvg: 'Schnitt', stBest: 'Beste Runde', stStage: 'Treffer je Stufe', stNone: 'Noch keine Runde gespielt.', introAgain: 'Einstieg noch einmal', haptics: 'Haptik', hapOn: 'An', hapOff: 'Aus',
+    how: ['Jeden Tag gibt es zehn Hörrätsel, für alle dieselben. Sie entstehen aus dem Datum, ganz ohne Internet.', 'Stufe 1: Ist der zweite Ton tiefer, gleich oder höher? Stufe 2: Ein Schritt zum Nachbarton oder ein Sprung? Stufe 3: Eine Tonlinie aus vier bis sechs Tönen, deren Verlauf du mit ▲ ▼ = nachlegst.', 'Die Serie zählt, an wie vielen Tagen dieser Woche du gespielt hast. Ein verpasster Tag kostet nichts. Im freien Üben gibt es unbegrenzt Rätsel und dazu die Namen der Intervalle.'],
+    privacyText: 'Tonpaar erhebt keine Daten. Es gibt kein Konto, keine Werbung, keine Analyse und keine Verbindung ins Internet. Spielstand und Serie liegen nur auf deinem Gerät.',
+    privacyFull: 'Datenschutzerklärung', support: 'Support und Kontakt', legal: 'Rechtliches und Hilfe', legalBack: 'Zurück zu Info', legalNote: '',
+    muteHint: 'Kein Ton? Stummschalter und Lautstärke prüfen.', noAudio: 'Dieses Gerät kann hier keinen Ton erzeugen.',
+    up: 'höher', down: 'tiefer', eq: 'gleich'
+  },
+  en: {
+    appSub: 'Daily ear puzzle', start: 'Start today’s round', resume: 'Continue today’s round', seeResult: 'Today’s result',
+    practice: 'Free practice', week: 'This week: {n} of 7 days', howto: 'How to play', stats: 'Statistics', info: 'Info',
+    imprint: 'Legal notice', privacy: 'Privacy', lang: 'Language', today: 'Your day line', notYet: 'still open',
+    qOf: 'Question {i} of {n}', daily: 'Daily round', s1: 'Level 1 · Tone pair', s2: 'Level 2 · Step or leap', s3: 'Level 3 · Tone line',
+    q1: 'Is the second tone lower, the same or higher?', q2: 'A step to the neighbouring tone or a leap further away?', q3: 'Where does the melody go? {t} tones, {s} steps.',
+    low: 'Lower', same: 'Same', high: 'Higher', step: 'Step', leap: 'Leap', stepHint: 'Step: a whole tone at most · Leap: further',
+    replay: 'Listen again', back: 'Back', check: 'Check', next: 'Next', toResult: 'See result', slotHint: 'Step {k}: higher, lower or same?',
+    right: 'Correct', wrong: 'Missed', listen: 'Listen', yours: 'yours', was: 'It was: {a}', semis: '{n} semitones', semi1: '1 semitone', interval: 'Interval: {n}',
+    resTitle: 'Round complete', resOf: 'of {n} correct', shareTitle: 'To share', copy: 'Share', copied: 'Copied.', copyFail: 'Copying is blocked here. Tap the text to select it.',
+    shareNote: 'Your line rises with every hit and falls with every miss. It gives no answer away.', home: 'Back to start', tomorrow: 'Tomorrow brings ten new puzzles, the same for everyone.',
+    nextQ: 'Next puzzle', mixed: 'Mixed', practiceScore: 'This session: {r} of {n}',
+    skip: 'Skip', stepOf: 'Card {i} of {n}', i1t: 'Listen', i1: 'Tap the button. You will hear two tones, one after the other.', playDemo: 'Play tones', hearQ: 'Can you hear the tones?', yes: 'Yes', no: 'No',
+    muteHelp: 'Check the silent switch on the side of the iPhone and turn the volume up. Then play again.',
+    i2t: 'Answer', i2: 'Was the second tone lower, the same or higher? Listen as often as you like.', i3t: 'Read the line',
+    i3: 'Later you hear several tones and trace their shape with ▲ ▼ =, no piano and no note names needed. After each answer you see how it sounded.', go: 'Let’s go',
+    stPlayed: 'Days played', stAvg: 'Average', stBest: 'Best round', stStage: 'Hits per level', stNone: 'No round played yet.', introAgain: 'Show the intro again', haptics: 'Haptics', hapOn: 'On', hapOff: 'Off',
+    how: ['Every day brings ten ear puzzles, the same for everyone. They are made from the date, without any internet.', 'Level 1: Is the second tone lower, the same or higher? Level 2: A step to the neighbouring tone or a leap? Level 3: A line of four to six tones whose shape you trace with ▲ ▼ =.', 'Your streak counts how many days you played this week. A missed day costs nothing. Free practice has unlimited puzzles plus the interval names.'],
+    privacyText: 'Tonpaar collects no data. There is no account, no advertising, no analytics and no internet connection. Progress and streak stay on your device only.',
+    privacyFull: 'Privacy policy', support: 'Support and contact', legal: 'Legal and help', legalBack: 'Back to Info', legalNote: 'The legal notice and the privacy policy are available in German only.',
+    muteHint: 'No sound? Check the silent switch and volume.', noAudio: 'This device cannot play sound here.',
+    up: 'higher', down: 'lower', eq: 'same'
+  }
+};
+const INTERVALLE = {
+  de: ['Prime', 'kleine Sekunde', 'große Sekunde', 'kleine Terz', 'große Terz', 'Quarte', 'Tritonus', 'Quinte', 'kleine Sexte', 'große Sexte', 'kleine Septime', 'große Septime', 'Oktave'],
+  en: ['unison', 'minor second', 'major second', 'minor third', 'major third', 'perfect fourth', 'tritone', 'perfect fifth', 'minor sixth', 'major sixth', 'minor seventh', 'major seventh', 'octave']
+};
+const ts = () => document.documentElement.style.setProperty('--ts', Native.textFaktor());
+ts(); addEventListener('resize', ts); document.addEventListener('visibilitychange', ts);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Klang.entsperrt = false; });
+const S = {
+  lang: Speicher.get('lang', null) || (((navigator.language || 'de').toLowerCase().startsWith('de')) ? 'de' : 'en'),
+  days: Speicher.get('days', {}),
+  intro: Speicher.get('intro', false),
+  haptik: Speicher.get('haptik', true) !== false
+};
+const t = (k, o) => { let s = (TEXT[S.lang] || TEXT.de)[k]; if (s == null) s = TEXT.de[k]; if (o && typeof s === 'string') for (const x in o) s = s.replace('{' + x + '}', o[x]); return s; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const SYM = { u: '▲', d: '▼', s: '=' };
+
+/* ===== Baustein 1: Klang (Web Audio, Tonsitzung „playback“, Test mit Stummschalter) ===== */
+function stillesWav() {
+  const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  let bin = ''; b.forEach(x => { bin += String.fromCharCode(x); }); return 'data:audio/wav;base64,' + btoa(bin);
+}
+const Klang = {
+  ctx: null, master: null, entsperrt: false, timer: [], stimmen: [], SCHRITT: 0.62, DAUER: 0.55,
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* Schnittstelle fehlt: stilles Audio unten übernimmt */ }
+    try {
+      this.ctx = new AC();
+      const comp = this.ctx.createDynamicsCompressor();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0.5;
+      this.master.connect(comp); comp.connect(this.ctx.destination);
+    } catch (e) { this.ctx = null; }
+  },
+  // nur aus einem Tipp heraus aufrufen (iOS)
+  entsperren() {
+    this.init(); if (!this.ctx) return false;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* fehlt */ }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    if (!this.entsperrt) {
+      this.entsperrt = true;
+      try { const a = new Audio(stillesWav()); a.setAttribute('playsinline', ''); a.play().catch(() => {}); } catch (e) { /* weiter mit Web Audio */ }
+    }
+    return true;
+  },
+  ton(midi, at, dur) {
+    const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), g = c.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.9, at + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.32, at + 0.25);
+    g.gain.setValueAtTime(0.32, at + dur);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.25);
+    g.connect(this.master);
+    [[1, 0.6], [2, 0.22], [3, 0.08]].forEach(([m, a]) => {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = 'sine'; o.frequency.value = f * m; og.gain.value = a;
+      o.connect(og); og.connect(g); o.start(at); o.stop(at + dur + 0.3);
+      this.stimmen.push(o);
+    });
+  },
+  spielen(noten, beiTon, amEnde) {
+    this.stopp();
+    if (!this.entsperren()) { if (amEnde) amEnde(false); return; }
+    const vor = 0.08, t0 = this.ctx.currentTime + vor;
+    noten.forEach((m, i) => {
+      this.ton(m, t0 + i * this.SCHRITT, this.DAUER);
+      this.timer.push(setTimeout(() => beiTon && beiTon(i), (vor + i * this.SCHRITT) * 1000));
+    });
+    this.timer.push(setTimeout(() => { if (beiTon) beiTon(-1); if (amEnde) amEnde(true); }, (vor + noten.length * this.SCHRITT) * 1000));
+  },
+  stopp() {
+    this.timer.forEach(clearTimeout); this.timer = [];
+    this.stimmen.forEach(o => { try { o.stop(); } catch (e) { /* schon beendet */ } }); this.stimmen = [];
+  }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) Klang.stopp(); });
+
+/* ===== Baustein 2: Tagesrunde aus dem Datum, ohne Server ===== */
+const DUR = [0, 2, 4, 5, 7, 9, 11];
+const stufeMidi = (ton, d) => ton + 12 * Math.floor(d / 7) + DUR[((d % 7) + 7) % 7];
+function zufall(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+function streuwert(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const ganz = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+const tagSchluessel = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+function raetselS1(r) {
+  const ton = ganz(r, 55, 62), d1 = ganz(r, 2, 7);
+  const k = r() < 0.2 ? 0 : (r() < 0.5 ? -1 : 1) * ganz(r, 1, 4);
+  const n = [stufeMidi(ton, d1), stufeMidi(ton, d1 + k)];
+  return { st: 1, noten: n, loesung: n[1] > n[0] ? 'u' : n[1] < n[0] ? 'd' : 's' };
+}
+function raetselS2(r) {
+  const ton = ganz(r, 55, 62), d1 = ganz(r, 3, 6), sprung = r() < 0.5;
+  const k = (r() < 0.5 ? -1 : 1) * (sprung ? ganz(r, 2, 5) : 1);
+  const n = [stufeMidi(ton, d1), stufeMidi(ton, d1 + k)];
+  return { st: 2, noten: n, loesung: Math.abs(n[1] - n[0]) <= 2 ? 'step' : 'leap' };
+}
+function raetselS3(r, laenge) {
+  const ton = ganz(r, 55, 60);
+  for (let versuch = 0; versuch < 40; versuch++) {
+    let d = ganz(r, 3, 6); const grade = [d], weg = []; let gleichZuvor = false;
+    for (let i = 0; i < laenge - 1; i++) {
+      let richtung = (!gleichZuvor && r() < 0.2) ? 's' : (r() < 0.5 ? 'u' : 'd');
+      const weite = r() < 0.15 ? 3 : ganz(r, 1, 2);
+      if (richtung === 'u' && d + weite > 11) richtung = 'd';
+      if (richtung === 'd' && d - weite < 0) richtung = 'u';
+      d += richtung === 'u' ? weite : richtung === 'd' ? -weite : 0;
+      gleichZuvor = richtung === 's'; grade.push(d); weg.push(richtung);
+    }
+    if (weg.includes('u') && weg.includes('d')) return { st: 3, noten: grade.map(g => stufeMidi(ton, g)), loesung: weg.join('') };
+  }
+  const n = [0, 2, 1, 3, 2, 4].slice(0, laenge).map(g => stufeMidi(ton, g + 2));
+  return { st: 3, noten: n, loesung: n.slice(1).map((m, i) => m > n[i] ? 'u' : m < n[i] ? 'd' : 's').join('') };
+}
+const PLAN = [1, 1, 1, 1, 2, 2, 2, 3, 3, 3], LAENGEN = [4, 5, 6];
+function tagesrunde(schluessel) {
+  const r = zufall(streuwert('tonpaar:' + schluessel)); let l = 0;
+  return PLAN.map(st => st === 1 ? raetselS1(r) : st === 2 ? raetselS2(r) : raetselS3(r, LAENGEN[l++]));
+}
+function uebungsraetsel(stufe) {
+  const r = zufall((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+  const st = stufe || ganz(r, 1, 3);
+  return st === 1 ? raetselS1(r) : st === 2 ? raetselS2(r) : raetselS3(r, ganz(r, 4, 6));
+}
+
+/* ===== Baustein 3: Stufen (Fragen, Eingabe, Auflösung mit gezeichneter Tonlinie) ===== */
+let R = null;           // laufende Runde
+let introSchritt = 0;   // Einstieg
+const app = document.getElementById('app'), live = document.getElementById('live');
+const sage = s => { live.textContent = ''; setTimeout(() => { live.textContent = s; }, 30); };
+
+function frageText(p) { return p.st === 1 ? t('q1') : p.st === 2 ? t('q2') : t('q3', { t: p.noten.length, s: p.noten.length - 1 }); }
+function stufeText(st) { return t('s' + st); }
+function loesungText(p, a) {
+  if (p.st === 1) return a === 'u' ? t('high') : a === 'd' ? t('low') : t('same');
+  if (p.st === 2) return a === 'step' ? t('step') : t('leap');
+  return a.split('').map(c => SYM[c]).join(' ');
+}
+function abstandText(p) {
+  const n = Math.abs(p.noten[1] - p.noten[0]);
+  return n === 1 ? t('semi1') : t('semis', { n });
+}
+
+function linieSVG(p, gegeben) {
+  const n = p.noten, W = 300, H = 150, px = 26, py = 26;
+  const lo = Math.min(...n), hi = Math.max(...n), sp = Math.max(hi - lo, 4);
+  const x = i => n.length === 1 ? W / 2 : px + i * (W - 2 * px) / (n.length - 1);
+  const y = m => H - 44 - ((m - lo) + (sp - (hi - lo)) / 2) / sp * (H - 44 - py);
+  const pts = n.map((m, i) => x(i).toFixed(1) + ',' + y(m).toFixed(1)).join(' ');
+  const schritte = n.slice(1).map((m, i) => m > n[i] ? 'u' : m < n[i] ? 'd' : 's');
+  const meins = p.st === 3 && typeof gegeben === 'string' ? gegeben.split('') : null;
+  let unter = schritte.map((s, i) => {
+    const cx = ((x(i) + x(i + 1)) / 2).toFixed(1);
+    let out = `<text class="sy" x="${cx}" y="${H - 18}">${SYM[s]}</text>`;
+    if (meins && meins[i] && meins[i] !== s) out += `<text class="sy bad" x="${cx}" y="${H - 2}">${esc(t('yours'))} ${SYM[meins[i]]}</text>`;
+    return out;
+  }).join('');
+  const aria = schritte.map(s => s === 'u' ? t('up') : s === 'd' ? t('down') : t('eq')).join(', ');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">
+    <line x1="10" y1="${H - 36}" x2="${W - 10}" y2="${H - 36}" stroke="var(--line)" stroke-width="1"/>
+    <polyline class="ln" points="${pts}"/>
+    ${n.map((m, i) => `<circle class="dot" data-i="${i}" cx="${x(i).toFixed(1)}" cy="${y(m).toFixed(1)}" r="8"/>`).join('')}
+    ${unter}</svg>`;
+}
+function leuchte(i) {
+  app.querySelectorAll('.bub,.dot').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
+}
+function abspielen(p) { Klang.spielen(p.noten, leuchte, ok => { if (ok === false) sage(t('noAudio')); }); }
+
+function rundeStarten(modus, stufe) {
+  if (modus === 'daily') {
+    const k = tagSchluessel(), tag = S.days[k] || { i: 0, a: [], done: false };
+    S.days[k] = tag;
+    R = { modus, k, raetsel: tagesrunde(k), i: tag.i, eingabe: '', phase: 'frage' };
+    if (tag.done) return ergebnis();
+  } else {
+    R = { modus, stufe: stufe || 0, p: uebungsraetsel(stufe), eingabe: '', phase: 'frage', r: 0, n: 0 };
+  }
+  frage(true);
+}
+const aktuell = () => R.modus === 'daily' ? R.raetsel[R.i] : R.p;
+
+function frage(sofortHoeren) {
+  const p = aktuell(); R.phase = 'frage'; R.eingabe = '';
+  render(rundeKopf() + `<section class="card">
+    <div class="lbl">${esc(stufeText(p.st))}</div>
+    <h2>${esc(frageText(p))}</h2>
+    <div class="center"><button class="pill" data-act="hoeren">▶ ${esc(t('replay'))}</button></div>
+    <div class="bubbles" aria-hidden="true">${p.noten.map((_, i) => `<span class="bub" data-i="${i}"></span>`).join('')}</div>
+    ${p.st === 3 ? `<div class="slots" id="slots"></div><p class="hint" id="slotHint"></p>` : p.st === 2 ? `<p class="hint">${esc(t('stepHint'))}</p>` : ''}
+    ${eingabeKnoepfe(p)}
+    ${R.modus === 'daily' && R.i === 0 ? `<p class="hint">${esc(t('muteHint'))}</p>` : ''}
+  </section>`);
+  if (p.st === 3) slotsZeigen();
+  if (sofortHoeren) abspielen(p);
+}
+function eingabeKnoepfe(p) {
+  const k = (v, sym, txt, aria) => `<button class="big" data-act="antwort" data-v="${v}" aria-label="${esc(aria || txt)}">${sym ? `<span class="sym" aria-hidden="true">${sym}</span>` : ''}<span>${esc(txt)}</span></button>`;
+  if (p.st === 1) return `<div class="ans c3">${k('d', '▼', t('low'))}${k('s', '=', t('same'))}${k('u', '▲', t('high'))}</div>`;
+  if (p.st === 2) return `<div class="ans c2">${k('step', '', t('step'))}${k('leap', '', t('leap'))}</div>`;
+  return `<div class="ans c3">${k('u', '▲', t('high'), t('up'))}${k('d', '▼', t('low'), t('down'))}${k('s', '=', t('same'), t('eq'))}</div>
+    <div class="row2"><button class="ghost" data-act="loeschen">⌫ ${esc(t('back'))}</button><button class="pill" data-act="pruefen" id="pruef" disabled>${esc(t('check'))}</button></div>`;
+}
+function slotsZeigen() {
+  const p = aktuell(), n = p.noten.length - 1, e = R.eingabe;
+  document.getElementById('slots').innerHTML = Array.from({ length: n }, (_, i) => `<span class="slot ${i < e.length ? 'f' : i === e.length ? 'n' : ''}">${i < e.length ? SYM[e[i]] : ''}</span>`).join('');
+  document.getElementById('slotHint').textContent = e.length < n ? t('slotHint', { k: e.length + 1 }) : '';
+  const voll = e.length === n;
+  document.getElementById('pruef').disabled = !voll;
+  app.querySelectorAll('[data-act=antwort]').forEach(b => { b.disabled = voll; });
+}
+function antwort(v) {
+  const p = aktuell(); Haptik.tipp();
+  if (p.st === 3) {
+    if (R.eingabe.length < p.noten.length - 1) { R.eingabe += v; slotsZeigen(); sage(v === 'u' ? t('up') : v === 'd' ? t('down') : t('eq')); }
+    return;
+  }
+  aufloesen(v);
+}
+function aufloesen(gegeben) {
+  const p = aktuell(), ok = gegeben === p.loesung;
+  ok ? Haptik.richtig() : Haptik.falsch();
+  R.phase = 'aufloesung';
+  if (R.modus === 'daily') {
+    const tag = S.days[R.k]; tag.a[R.i] = { ok, g: gegeben }; tag.i = R.i + 1;
+    if (tag.i >= R.raetsel.length) { tag.done = true; tag.score = tag.a.filter(x => x && x.ok).length; }
+    Speicher.set('days', S.days);
+  } else { R.n++; if (ok) R.r++; }
+  const zusatz = [];
+  if (!ok) zusatz.push(t('was', { a: loesungText(p, p.loesung) }));
+  if (p.st === 2) zusatz.push(abstandText(p));
+  if (R.modus === 'practice' && p.st !== 3) zusatz.push(t('interval', { n: INTERVALLE[S.lang][Math.min(12, Math.abs(p.noten[1] - p.noten[0]))] }));
+  const letzte = R.modus === 'daily' && R.i === R.raetsel.length - 1;
+  render(rundeKopf() + `<section class="card">
+    <div class="lbl">${esc(stufeText(p.st))}</div>
+    <div class="fb ${ok ? 'ok' : 'no'}"><span class="m" aria-hidden="true">${ok ? '✓' : '✗'}</span>${esc(ok ? t('right') : t('wrong'))}</div>
+    ${zusatz.map(z => `<p class="muted" style="margin:0">${esc(z)}</p>`).join('')}
+    <div class="fig">${linieSVG(p, gegeben)}</div>
+    <div class="center"><button class="pill" data-act="hoeren">▶ ${esc(t('listen'))}</button></div>
+    ${R.modus === 'practice' ? `<p class="hint">${esc(t('practiceScore', { r: R.r, n: R.n }))}</p>` : ''}
+    <div class="ans"><button class="primary" data-act="weiter">${esc(letzte ? t('toResult') : R.modus === 'practice' ? t('nextQ') : t('next'))}</button></div>
+  </section>`);
+  sage((ok ? t('right') : t('wrong')) + '. ' + zusatz.join('. '));
+  if (!ok || p.st === 3) abspielen(p);
+}
+function weiter() {
+  Klang.stopp();
+  if (R.modus === 'daily') {
+    if (S.days[R.k].done) return ergebnis();
+    R.i = S.days[R.k].i; return frage(true);
+  }
+  R.p = uebungsraetsel(R.stufe); frage(true);
+}
+function rundeKopf() {
+  if (R.modus === 'daily') {
+    const tag = S.days[R.k];
+    const segs = R.raetsel.map((_, i) => { const a = tag.a[i]; return `<i class="${a ? (a.ok ? 'd' : 'x') : i === R.i ? 'c' : ''}"></i>`; }).join('');
+    return `<div class="top"><button class="icon" data-act="start-seite" aria-label="${esc(t('home'))}">←</button><div class="crumb">${esc(t('daily'))} · ${esc(t('qOf', { i: Math.min(R.i + 1, 10), n: 10 }))}</div><span style="width:44px"></span></div><div class="prog">${segs}</div>`;
+  }
+  const chip = (v, txt) => `<button class="pill" data-act="stufe" data-v="${v}" aria-pressed="${R.stufe === v}">${esc(txt)}</button>`;
+  return `<div class="top"><button class="icon" data-act="start-seite" aria-label="${esc(t('home'))}">←</button><div class="crumb">${esc(t('practice'))}</div><span style="width:44px"></span></div>
+    <div class="chips">${chip(0, t('mixed'))}${chip(1, '1')}${chip(2, '2')}${chip(3, '3')}</div>`;
+}
+
+/* ===== Baustein 4: Ergebnis und Teilen (eigene Zeichen, keine Lösung verraten) ===== */
+function tagesLinie(a, gross) {
+  const W = 300, H = gross ? 120 : 90, n = 10, px = 16;
+  const x = i => px + i * (W - 2 * px) / (n - 1);
+  let h = 0; const ys = [];
+  for (let i = 0; i < n; i++) { const e = a[i]; if (e) h += e.ok ? 1 : -1; ys.push(e ? h : null); }
+  const yv = v => H / 2 - v * (H / 2 - 12) / 10;
+  const done = ys.map((v, i) => v == null ? null : x(i).toFixed(1) + ',' + yv(v).toFixed(1)).filter(Boolean);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('today'))}">
+    <line x1="${px}" y1="${H / 2}" x2="${W - px}" y2="${H / 2}" stroke="var(--dash)" stroke-width="2" stroke-dasharray="3 6"/>
+    ${done.length > 1 ? `<polyline class="ln" points="${done.join(' ')}"/>` : ''}
+    ${Array.from({ length: n }, (_, i) => ys[i] == null
+      ? `<circle cx="${x(i).toFixed(1)}" cy="${H / 2}" r="6" fill="var(--card)" stroke="var(--dash)" stroke-width="2"/>`
+      : `<circle cx="${x(i).toFixed(1)}" cy="${yv(ys[i]).toFixed(1)}" r="7" fill="${a[i].ok ? 'var(--ink)' : 'var(--card)'}" stroke="var(--ink)" stroke-width="2.5"/>`).join('')}
+  </svg>`;
+}
+function teilenText(k, tag) {
+  const [y, m, d] = k.split('-');
+  return `Tonpaar ${+d}.${+m}. · ${tag.score}/10\n` + tag.a.map(x => x && x.ok ? '▲' : '▼').join('');
+}
+function ergebnis() {
+  Klang.stopp();
+  const k = R ? R.k : tagSchluessel(), tag = S.days[k];
+  const gruppe = st => PLAN.map((s, i) => s === st ? (tag.a[i] && tag.a[i].ok ? '●' : '○') : '').join('');
+  render(`<div class="top"><button class="icon" data-act="start-seite" aria-label="${esc(t('home'))}">←</button><div class="crumb">${esc(t('daily'))} · ${esc(datumLang())}</div><span style="width:44px"></span></div>
+    <h1>${esc(t('resTitle'))}</h1>
+    <div class="score">${tag.score}<span class="muted" style="font-size:calc(18px*var(--ts));font-weight:600"> ${esc(t('resOf', { n: 10 }))}</span></div>
+    <div class="fig">${tagesLinie(tag.a, true)}</div>
+    <div class="marks">${[1, 2, 3].map(st => `<div><span>${esc(stufeText(st))}</span><span class="s" aria-label="${esc(gruppe(st).replace(/●/g, '✓ ').replace(/○/g, '✗ '))}">${gruppe(st)}</span></div>`).join('')}</div>
+    <div class="share"><div class="lbl">${esc(t('shareTitle'))}</div><pre id="teilen">${esc(teilenText(k, tag))}</pre>
+      <button class="pill" data-act="kopieren">${esc(t('copy'))}</button> <span class="msg" id="msg"></span>
+      <p class="muted" style="margin:8px 0 0">${esc(t('shareNote'))}</p></div>
+    <div class="hero" style="margin-top:6px">${wocheHTML()}</div>
+    <p class="muted" style="text-align:center">${esc(t('tomorrow'))}</p>
+    <div class="stack"><button class="secondary" data-act="ueben">${esc(t('practice'))}</button></div>`);
+}
+function kopieren() {
+  const el = document.getElementById('teilen'), msg = document.getElementById('msg'), txt = el.textContent;
+  const markieren = () => { try { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) { /* Markieren nicht möglich */ } msg.textContent = t('copyFail'); };
+  const kopie = () => { try { navigator.clipboard.writeText(txt).then(() => { msg.textContent = t('copied'); Haptik.tipp(); }, markieren); } catch (e) { markieren(); } };
+  if (!Native.app) { kopie(); return; }
+  // Teilen-Blatt unterbricht die Tonsitzung: beim nächsten Tipp neu entsperren (Stummschalter)
+  Haptik.tipp();
+  Native.teilen(txt).then(r => { Klang.entsperrt = false; if (r === 'fehler') kopie(); });
+}
+
+/* ===== Baustein 5: Serie ohne Strafe und Statistik auf dem Gerät ===== */
+function wocheTage() {
+  const heute = new Date(), wt = (heute.getDay() + 6) % 7, mo = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - wt);
+  return Array.from({ length: 7 }, (_, i) => new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + i));
+}
+function wocheHTML() {
+  const fmt = new Intl.DateTimeFormat(S.lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'narrow' }), heute = tagSchluessel();
+  let n = 0;
+  const tage = wocheTage().map(d => { const k = tagSchluessel(d), p = S.days[k] && S.days[k].done; if (p) n++; return `<div>${esc(fmt.format(d))}<b class="${p ? 'p' : ''} ${k === heute ? 't' : ''}"></b></div>`; }).join('');
+  return `<div class="week" aria-hidden="true">${tage}</div><p class="wk">${esc(t('week', { n }))}</p>`;
+}
+function statistik() {
+  const fertig = Object.values(S.days).filter(d => d && d.done);
+  if (!fertig.length) return `<p class="muted">${esc(t('stNone'))}</p>`;
+  const sum = fertig.reduce((s, d) => s + d.score, 0), best = Math.max(...fertig.map(d => d.score));
+  const proStufe = [1, 2, 3].map(st => { let r = 0, n = 0; fertig.forEach(d => PLAN.forEach((s, i) => { if (s === st && d.a[i]) { n++; if (d.a[i].ok) r++; } })); return { st, q: n ? Math.round(100 * r / n) : 0 }; });
+  return `<div class="st"><div><b>${fertig.length}</b><span>${esc(t('stPlayed'))}</span></div><div><b>${(sum / fertig.length).toFixed(1).replace('.', S.lang === 'de' ? ',' : '.')}</b><span>${esc(t('stAvg'))}</span></div><div><b>${best}</b><span>${esc(t('stBest'))}</span></div></div>
+    <p class="lbl" style="margin:12px 0 4px">${esc(t('stStage'))}</p>
+    ${proStufe.map(x => `<div class="bar"><span>${esc(stufeText(x.st).split(' · ')[0])}</span><i><em style="width:${x.q}%"></em></i><span class="n">${x.q} %</span></div>`).join('')}`;
+}
+
+/* ===== Baustein 6: Einstieg zum Mitspielen und Rechtsseiten ===== */
+const DEMO1 = [60, 67], DEMO2 = { st: 1, noten: [64, 69], loesung: 'u' }, DEMO3 = { st: 3, noten: [60, 64, 67, 62, 62], loesung: 'udds' };
+function einstieg(schritt, extra) {
+  introSchritt = schritt;
+  const punkte = `<div class="steps" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i === schritt ? 'on' : ''}"></i>`).join('')}</div>`;
+  const kopf = `<div class="top"><span class="crumb">Tonpaar</span><button class="ghost" data-act="einstieg-ende">${esc(t('skip'))}</button></div><p class="sr">${esc(t('stepOf', { i: schritt + 1, n: 3 }))}</p>${punkte}`;
+  if (schritt === 0) {
+    render(kopf + `<section class="card"><h1 style="font-size:calc(30px*var(--ts))">${esc(t('i1t'))}</h1><p style="margin-top:10px">${esc(t('i1'))}</p>
+      <div class="bubbles" aria-hidden="true"><span class="bub" data-i="0"></span><span class="bub" data-i="1"></span></div>
+      <div class="center" style="margin:10px 0"><button class="primary" style="width:auto;padding:0 22px" data-act="demo1">▶ ${esc(t('playDemo'))}</button></div>
+      ${extra === 'gehoert' || extra === 'stumm' ? `<p style="text-align:center;font-weight:700;margin-top:12px">${esc(t('hearQ'))}</p>
+      <div class="ans c2"><button class="big" data-act="einstieg" data-v="1">${esc(t('yes'))}</button><button class="big" data-act="stumm">${esc(t('no'))}</button></div>` : ''}
+      ${extra === 'stumm' ? `<p class="muted" style="margin-top:12px">${esc(t('muteHelp'))}</p>` : ''}</section>`);
+  } else if (schritt === 1) {
+    render(kopf + `<section class="card"><h1 style="font-size:calc(30px*var(--ts))">${esc(t('i2t'))}</h1><p style="margin-top:10px">${esc(t('i2'))}</p>
+      <div class="center"><button class="pill" data-act="demo2">▶ ${esc(t('replay'))}</button></div>
+      ${extra ? `<div class="fb ${extra === 'u' ? 'ok' : 'no'}" style="margin-top:12px"><span class="m" aria-hidden="true">${extra === 'u' ? '✓' : '✗'}</span>${esc(extra === 'u' ? t('right') : t('was', { a: t('high') }))}</div>
+        <div class="fig">${linieSVG(DEMO2)}</div><div class="ans"><button class="primary" data-act="einstieg" data-v="2">${esc(t('next'))}</button></div>`
+      : `<div class="bubbles" aria-hidden="true"><span class="bub" data-i="0"></span><span class="bub" data-i="1"></span></div>${eingabeKnoepfe(DEMO2).replace(/data-act="antwort"/g, 'data-act="demo2-antwort"')}`}</section>`);
+  } else {
+    render(kopf + `<section class="card"><h1 style="font-size:calc(30px*var(--ts))">${esc(t('i3t'))}</h1><p style="margin-top:10px">${esc(t('i3'))}</p>
+      <div class="fig">${linieSVG(DEMO3)}</div>
+      <div class="center"><button class="pill" data-act="demo3">▶ ${esc(t('listen'))}</button></div>
+      <div class="ans"><button class="primary" data-act="einstieg-ende">${esc(t('go'))}</button></div></section>`);
+  }
+  // Fokus auf die Überschrift der neuen Karte (VoiceOver liest sie vor; „Überspringen“ bleibt direkt erreichbar)
+  if (!extra) { const h = app.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
+}
+function infoSeite(ziel) {
+  render(`<div class="top"><button class="icon" data-act="start-seite" aria-label="${esc(t('home'))}">←</button><div class="crumb">${esc(t('info'))}</div><span style="width:44px"></span></div>
+    <section class="sec" id="sec-how" style="border-top:0"><h2>${esc(t('howto'))}</h2>${t('how').map(x => `<p>${esc(x)}</p>`).join('')}
+      <button class="pill" data-act="einstieg" data-v="0">${esc(t('introAgain'))}</button></section>
+    <section class="sec" id="sec-stats"><h2>${esc(t('stats'))}</h2>${statistik()}</section>
+    <section class="sec"><h2>${esc(t('lang'))}</h2><div class="chips"><button class="pill" data-act="sprache" data-v="de" aria-pressed="${S.lang === 'de'}">Deutsch</button><button class="pill" data-act="sprache" data-v="en" aria-pressed="${S.lang === 'en'}">English</button></div></section>
+    <section class="sec"><h2>${esc(t('haptics'))}</h2><div class="chips"><button class="pill" data-act="haptik" data-v="an" aria-pressed="${S.haptik}">${esc(t('hapOn'))}</button><button class="pill" data-act="haptik" data-v="aus" aria-pressed="${!S.haptik}">${esc(t('hapOff'))}</button></div></section>
+    <section class="sec"><h2>${esc(t('privacy'))}</h2><p>${esc(t('privacyText'))}</p></section>
+    <section class="sec"><h2>${esc(t('legal'))}</h2><div class="chips"><button class="pill" data-act="recht" data-v="support">${esc(t('support'))}</button><button class="pill" data-act="recht" data-v="impressum">${esc(t('imprint'))}</button><button class="pill" data-act="recht" data-v="datenschutz">${esc(t('privacyFull'))}</button></div></section>`);
+  if (ziel) { const el = document.getElementById(ziel); if (el) el.scrollIntoView(); }
+}
+
+function rechtSeite(was) {
+  const titel = was === 'support' ? t('support') : was === 'impressum' ? t('imprint') : t('privacyFull');
+  const html = was === 'support' ? (S.lang === 'de' ? RECHT.supportDe : RECHT.supportEn) : was === 'impressum' ? RECHT.impressum : RECHT.datenschutz;
+  render(`<div class="top"><button class="icon" data-act="info" aria-label="${esc(t('legalBack'))}">←</button><h1 class="crumb" tabindex="-1" id="rtitel">${esc(titel)}</h1><span style="width:44px"></span></div>
+    ${was !== 'support' && t('legalNote') ? `<p class="muted">${esc(t('legalNote'))}</p>` : ''}
+    <article class="legal" lang="${was === 'support' ? S.lang : 'de'}">${html}</article>`);
+  const h = document.getElementById('rtitel'); if (h) h.focus({ preventScroll: true });
+}
+
+/* ===== Startseite ===== */
+function datumLang() { return new Intl.DateTimeFormat(S.lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'long' }).format(new Date()); }
+function startSeite() {
+  Klang.stopp();
+  const k = tagSchluessel(), tag = S.days[k], a = tag ? tag.a : [];
+  const knopf = !tag || (!tag.done && !tag.i) ? t('start') : tag.done ? t('seeResult') : t('resume');
+  render(`<div class="top"><div><h1>Tonpaar</h1><p class="sub">${esc(t('appSub'))} · ${esc(datumLang())}</p></div><button class="icon" data-act="info" aria-label="${esc(t('info'))}">i</button></div>
+    <div class="hero"><div class="fig">${tagesLinie(a, false)}</div><div class="cap"><span>${esc(t('today'))}</span><span>${tag && tag.done ? tag.score + '/10' : esc(t('notYet'))}</span></div></div>
+    <div class="stack"><button class="primary" data-act="tagesrunde">${esc(knopf)}</button><button class="secondary" data-act="ueben">${esc(t('practice'))}</button></div>
+    <div class="hero">${wocheHTML()}</div>
+    <div class="links"><button class="ghost" data-act="howto">${esc(t('howto'))}</button><button class="ghost" data-act="stats">${esc(t('stats'))}</button></div>`);
+}
+
+function render(html) { app.innerHTML = html; app.scrollTop = 0; window.scrollTo(0, 0); document.documentElement.lang = S.lang; }
+
+/* ===== Bedienung: ein Klick-Verteiler für alle Ansichten ===== */
+const AKT = {
+  'start-seite': () => { R = null; startSeite(); },
+  tagesrunde: () => { Klang.entsperren(); rundeStarten('daily'); },
+  ueben: () => { Klang.entsperren(); rundeStarten('practice', 0); },
+  stufe: v => { Klang.entsperren(); R.stufe = +v; R.p = uebungsraetsel(R.stufe); frage(true); },
+  hoeren: () => abspielen(aktuell()),
+  antwort: v => antwort(v),
+  loeschen: () => { R.eingabe = R.eingabe.slice(0, -1); slotsZeigen(); },
+  pruefen: () => { if (R.eingabe.length === aktuell().noten.length - 1) aufloesen(R.eingabe); },
+  weiter: () => weiter(),
+  kopieren: () => kopieren(),
+  info: () => infoSeite(),
+  recht: v => rechtSeite(v),
+  howto: () => infoSeite('sec-how'),
+  stats: () => infoSeite('sec-stats'),
+  sprache: v => { S.lang = v; Speicher.set('lang', v); infoSeite(); },
+  haptik: v => { S.haptik = v === 'an'; Speicher.set('haptik', S.haptik); infoSeite(); Haptik.tipp(); },
+  einstieg: v => einstieg(+v),
+  'einstieg-ende': () => { Klang.stopp(); S.intro = true; Speicher.set('intro', true); startSeite(); },
+  demo1: () => { Klang.spielen(DEMO1, leuchte, ok => { if (ok === false) sage(t('noAudio')); if (introSchritt === 0 && !document.querySelector('[data-act=stumm]')) einstieg(0, 'gehoert'); }); },
+  stumm: () => einstieg(0, 'stumm'),
+  demo2: () => abspielen(DEMO2),
+  'demo2-antwort': v => { Haptik.tipp(); einstieg(1, v); abspielen(DEMO2); },
+  demo3: () => abspielen(DEMO3)
+};
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const f = AKT[b.dataset.act]; if (f) f(b.dataset.v);
+});
+document.addEventListener('keydown', e => {
+  if (!R || R.phase !== 'frage' || e.metaKey || e.ctrlKey) return;
+  const p = aktuell(), map = { ArrowUp: 'u', ArrowDown: 'd', '=': 's', ' ': null };
+  if (e.key === 'Backspace' && p.st === 3) { AKT.loeschen(); e.preventDefault(); }
+  else if (e.key === 'Enter' && p.st === 3) AKT.pruefen();
+  else if (e.key in map && map[e.key] && p.st !== 2) { antwort(map[e.key]); e.preventDefault(); }
+});
+
+S.intro ? startSeite() : einstieg(0);
+}
+</script>
+</body>
+</html>
