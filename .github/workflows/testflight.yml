@@ -9,7 +9,7 @@ on:
       runner:
         description: "Mac-Rechner von GitHub (Ausweichen bei Wartezeiten, etwa auf das Intel-Label)"
         required: false
-        default: macos-latest
+        default: macos-15
       apps:
         description: "Welche Apps (JSON-Liste)"
         required: false
@@ -26,7 +26,7 @@ env:
 
 jobs:
   hochladen:
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -181,7 +181,7 @@ jobs:
   pruefen:
     needs: hochladen
     if: ${{ !cancelled() }}
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - name: Werkzeuge
