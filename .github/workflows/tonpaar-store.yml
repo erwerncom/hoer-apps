@@ -1,0 +1,70 @@
+# Trägt die Store-Seite von Tonpaar (de.tonpaar.app, App-ID 6847255069) per App Store Connect API ein.
+# Reicht NICHT zur Prüfung ein. Schlüssel aus den Secrets (wie testflight.yml); er wird nie ausgegeben.
+# Bilder aus zwei Läufen von tonpaar.yml (ziel simulator, sprache de bzw. en), die die sha-Prüfung bestanden haben.
+# Kontaktdaten nur als Eingabe, nicht im Repo. Telefon bleibt leer (trägt der Nutzer ein).
+name: Tonpaar Store-Seite eintragen
+
+on:
+  workflow_dispatch:
+    inputs:
+      lauf_de:
+        description: "Run-ID des Simulator-Laufs mit sprache de (Bilder hell)"
+        required: true
+      lauf_en:
+        description: "Run-ID des Simulator-Laufs mit sprache en (Bilder hell)"
+        required: true
+      build:
+        description: "Build-Nummer für Version 1.0 (leer = neuester gültiger)"
+        required: false
+        default: ""
+      vorname:
+        description: "Kontakt für die Prüfung: Vorname"
+        required: true
+      nachname:
+        description: "Kontakt für die Prüfung: Nachname"
+        required: true
+      email:
+        description: "Kontakt für die Prüfung: E-Mail"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge
+        run: pip install --quiet pyjwt cryptography requests
+
+      - name: Bilder aus den Simulator-Läufen holen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ inputs.lauf_de }}" -R "$GITHUB_REPOSITORY" -n tonpaar-bilder-de -D bilder-de
+          gh run download "${{ inputs.lauf_en }}" -R "$GITHUB_REPOSITORY" -n tonpaar-bilder-en -D bilder-en
+          for s in de en; do
+            for M in light; do
+              n=$(ls bilder-$s/bilder/$M/[0-9]*.png | wc -l)
+              v=$(shasum -a 256 bilder-$s/bilder/$M/[0-9]*.png | cut -d' ' -f1 | sort -u | wc -l)
+              echo "$s $M: $n Bilder, $v verschieden"
+              [ "$n" = 10 ] && [ "$v" = 10 ] || { echo "➡ Lauf $s besteht die sha-Prüfung nicht"; exit 1; }
+            done
+          done
+
+      - name: Texte und Bilder prüfen (ohne Schnittstelle)
+        run: python3 werkzeug/tonpaar-store.py --app 6847255069 --texte tonpaar/store --bilder-de bilder-de/bilder/light --bilder-en bilder-en/bilder/light --trocken
+
+      - name: Store-Seite eintragen (nicht einreichen) und Stand auslesen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          KONTAKT_VORNAME: ${{ inputs.vorname }}
+          KONTAKT_NACHNAME: ${{ inputs.nachname }}
+          KONTAKT_EMAIL: ${{ inputs.email }}
+        run: python3 werkzeug/tonpaar-store.py --app 6847255069 --texte tonpaar/store --bilder-de bilder-de/bilder/light --bilder-en bilder-en/bilder/light --build "${{ inputs.build }}"
