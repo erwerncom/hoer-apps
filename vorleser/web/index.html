@@ -534,6 +534,8 @@ html.mobil,html.mobil body{overflow:hidden;overscroll-behavior:none}
 .holo.mobil .mob-seite button[aria-pressed="true"]{background:#F28C28;border-color:#F28C28;color:#1B1205;font-weight:700}
 .holo.mobil .mob-seite button:active{transform:scale(.95)}
 .holo.mobil .mob-seite.zu button{opacity:.42}
+.holo.mobil.seiten-platz .holo-buehne>svg.h2d,.holo.mobil.seiten-platz .holo-buehne>canvas{left:var(--seite,0px);right:auto;width:calc(100% - 2 * var(--seite,0px))}
+.holo.mobil.seiten-platz .holo-ut{width:calc(100% - 2 * var(--seite,0px) - 16px)}
 .holo.mobil .mob-seite.schmal:not([hidden]){padding:6px 2px;gap:8px}
 .holo.mobil .mob-seite.schmal button{min-height:54px;padding:4px 1px;border-radius:12px}
 .holo.mobil .mob-seite.schmal button .nm{display:none}
@@ -9670,13 +9672,13 @@ function mobilAn(){ return !!(S.mobil && VIEW.sid && S.buehne); }
    ein zweiter Tipp nimmt die Wertung zurück. Eine so gewertete Szene hält an ihrem Ende nicht mehr zur Bewertung an.
    Ist der Rand schmaler als MOB_SEITE_MIN (hochkant, schmale Fenster), bleiben die Seiten leer. Während der Bewertungsebene,
    in der Wertungspause und ohne Bilder zum laufenden Teil stehen keine Knöpfe. */
-const MOB_SEITE_MIN = window.HOER ? 40 : 52, MOB_SEITE_MIN_H = 70, MOB_SEITE_VOLL = 52;
+const MOB_SEITE_MIN = window.HOER ? 40 : 52, MOB_SEITE_MIN_H = 70, MOB_SEITE_VOLL = 52, MOB_SEITE_PLATZ = 60;
 function mobSeiten(){ try { mobSeitenBau(); } catch(x){ /* Seitenknöpfe dürfen die Bühne nie stören */ } }
 function mobSeitenBau(){
   const el = HOLO.el; if (!el) return;
   const bu = el.querySelector("#holoBuehne"), L = el.querySelector("#mobSeiteL"), R = el.querySelector("#mobSeiteR"); if (!bu || !L || !R) return;
   const leer = () => { if (!L.hidden || !R.hidden || L.innerHTML || R.innerHTML){ L.hidden = R.hidden = true; L.innerHTML = R.innerHTML = ""; } MOB.seitenSig = "";
-    el.classList.remove("seiten-hoch"); const u = el.querySelector("#holoUT"); if (u && u.style.bottom) u.style.bottom = ""; };
+    el.classList.remove("seiten-hoch", "seiten-platz"); bu.style.removeProperty("--seite"); const u = el.querySelector("#holoUT"); if (u && u.style.bottom) u.style.bottom = ""; };
   const st = curStrand();
   if (!st || !mobilAn() || MOB.halt || el.querySelector("#mobSheet")) return leer();
   let e = null; try { e = einheitJetzt(st); } catch(x){ e = null; }
@@ -9687,8 +9689,10 @@ function mobSeitenBau(){
   const echtePause = !!(WP && WP.an), szeneZu = !wpAn() && !!T && wertungZu(st, e.key), blass = echtePause || szeneZu;
   // Quer: Rand links und rechts vom 16:9-Bild. Hochkant (13.12.2026, Wunsch des Nutzers): positive Knöpfe über, negative unter dem Bild.
   const w = bu.clientWidth, h = bu.clientHeight, randQ = Math.floor((w - h * 16 / 9) / 2), randH = Math.floor((h - w * 9 / 16) / 2);
-  const hoch = randQ < MOB_SEITE_MIN && randH >= MOB_SEITE_MIN_H, rand = hoch ? randH : randQ;
-  if (!h || (!hoch && randQ < MOB_SEITE_MIN)) return leer();
+  const hoch = randQ < MOB_SEITE_MIN && randH >= MOB_SEITE_MIN_H;
+  const platz = !!(window.HOER && h && !hoch && w > h && randQ < MOB_SEITE_PLATZ), rand = hoch ? randH : platz ? MOB_SEITE_PLATZ : randQ;
+  if (!h || (!hoch && rand < MOB_SEITE_MIN)) return leer();
+  el.classList.toggle("seiten-platz", platz); if (platz) bu.style.setProperty("--seite", rand + "px"); else bu.style.removeProperty("--seite");
   const k = e.key, plus = ((st.holoPlus || {})[k] || {}).gruende || [], neg = ((st.holoMaengel || {})[k] || {}).gruende || [], vp = !!(st.holoVerpasst || {})[k];
   // 13.12.2026 (Wunsch des Nutzers): Zeigt die Szene ein Bild (aus dem Netz oder im Foto-Chat gezeichnet), stehen nur die Wertungen
   // für dieses Bild, wie sie auch die Bewertungsebene für solche Szenen anbietet; die allgemeinen (Unpassend, Verpasste Gelegenheit,
@@ -12368,10 +12372,16 @@ const CHAT_RECHNER_KEY = KEY + "-rechner", CHAT_FRISCH = 5 * 60000;
    mit 403 ab (Speicher, Dateiablage, auch Telemetrie). Ein einziger abgelehnter Aufruf ließ das ganze Paket scheitern; der Rechner packte
    es jede Minute komplett neu, und hochgeladene Teile blieben verwaist liegen. Jetzt wiederholt jeder Aufruf beim Packen und Melden
    einen Fehlschlag sofort bis zu sechsmal mit wachsender Pause (gesamt rund 40 s), bevor er als gescheitert gilt. */
+/* 14.12.2026 (Messung im Chat): Die 403 kamen von der Sicherheitsprüfung vor claude.ai (Cloudflare). Ihr Passierschein läuft ab und wird nur
+   erneuert, wenn im Chrome der VM eine claude.ai-Seite neu lädt; Hintergrundanfragen des Vorlesers allein erneuern ihn nie. Der Rechner zählt
+   deshalb Erfolge und Fehlschläge der letzten 10 Minuten und meldet in der Rechner-Zeile, wenn claude.ai fast alles ablehnt. */
+var NETZ = { log: [] };
+function netzMerken(ok){ try { const t = Date.now(); NETZ.log.push([t, ok ? 1 : 0]); while (NETZ.log.length && t - NETZ.log[0][0] > 600000) NETZ.log.shift(); } catch(e){ /* nur Zählung */ } }
+function netzGesperrt(){ const l = NETZ.log, f = l.filter(x => !x[1]).length; return l.length >= 10 && f >= 8 && f / l.length >= 0.7; }
 async function nochmal(fn, n){
   n = n || 6; let letzter = null;
   for (let i = 0; i < n; i++){
-    try { return await fn(); } catch(e){ letzter = e; if (entladen()) break; }
+    try { const r = await fn(); netzMerken(true); return r; } catch(e){ letzter = e; netzMerken(false); if (entladen()) break; }
     if (i < n - 1) await new Promise(ok => setTimeout(ok, [1000, 2000, 4000, 7000, 10000, 15000][i] || 15000));
   }
   throw letzter;
@@ -12556,9 +12566,9 @@ async function chatListeLesen(sofort){
   if (!sofort && Date.now() - CHAT.gelesenAm < 15000) return;
   CHAT.gelesenAm = Date.now();
   const [e, p, r] = await Promise.all([
-    ARENA_DB.collection("eingang").get().catch(() => null),
-    ARENA_DB.collection("paket").get().catch(() => null),
-    ARENA_DB.doc("rechner/haupt").get().catch(() => null)]);
+    ARENA_DB.collection("eingang").get().then(x => (netzMerken(true), x), () => (netzMerken(false), null)),
+    ARENA_DB.collection("paket").get().then(x => (netzMerken(true), x), () => (netzMerken(false), null)),
+    ARENA_DB.doc("rechner/haupt").get().then(x => (netzMerken(true), x), () => (netzMerken(false), null))]);
   if (e){ const l = []; for (const d of e.docs || []) if (chatDa(d)) l.push({ id: d.id, d: chatInhalt(d) || {} }); CHAT.eingang = l; }
   if (p){ const l = []; for (const d of p.docs || []) if (chatDa(d)) l.push({ id: d.id, d: chatInhalt(d) || {} }); CHAT.pakete = l; }
   if (r) CHAT.rechner = chatDa(r) ? chatInhalt(r) : null;
@@ -12722,10 +12732,11 @@ async function rechnerLeben(){
   const arbeit = Object.values(S.straenge || {}).filter(st => st.chat && !(st.chat.hoch && st.chat.hoch.sig === chatSig(st))).length;
   const warn = [];
   if (S.engine !== "st") warn.push("Stimme Supertonic ist hier aus: ohne sie wird kein Ton vorab gerechnet");
+  if (netzGesperrt()) warn.push("claude.ai lehnt fast alle Anfragen der VM ab (Sicherheitsprüfung abgelaufen): im Chrome der VM eine claude.ai-Seite neu laden");
   if (!SAMPLE || sampleBlocked) warn.push("Claude-Zugang der App fehlt: kein Text, keine Bilder");
   if (typeof T === "undefined" || !T) warn.push("Turnier gesperrt: Passphrase im Vorleser eingeben");
   const doc = Object.assign({ am: Date.now(), geraet: chatGeraet(), arbeit, warnung: warn.join(" · ") }, WE.stand ? { wertEingang: { offen: WE.stand.offen, eingeordnet: WE.stand.eingeordnet, fehler: WE.stand.fehler, grund: WE.stand.grund, am: WE.stand.am } } : {});
-  try { await ARENA_DB.doc("rechner/haupt").set(doc); CHAT.rechner = doc; } catch(e){ CHAT.lebenAm = 0; }
+  try { await nochmal(() => ARENA_DB.doc("rechner/haupt").set(doc)); CHAT.rechner = doc; } catch(e){ CHAT.lebenAm = 0; }   // 14.12.2026: mit Wiederholung, damit die Warnung auch bei Ablehnungen ankommt
 }
 async function eingangSchreiben(eid, felder){
   const ref = ARENA_DB.doc("eingang/" + eid), d = await nochmal(() => ref.get()); if (!chatDa(d)) return false;
