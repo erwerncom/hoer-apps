@@ -176,12 +176,15 @@ jobs:
 
   pruefen:
     needs: hochladen
-    if: always()
-    runs-on: ubuntu-latest
+    if: ${{ !cancelled() }}
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 25
     steps:
       - name: Werkzeuge
-        run: pip install --quiet pyjwt cryptography requests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet pyjwt cryptography requests
+          echo "$RUNNER_TEMP/py/bin" >> $GITHUB_PATH
 
       - name: Builds in TestFlight prüfen
         env:
