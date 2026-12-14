@@ -8,7 +8,6 @@ Gerät: iPhone mit iOS 27.2.1 · Datum: ______ · Baustein: ______
 | ☐ | Flugmodus | Flugmodus an, App neu starten: alles geht? |
 | ☐ | Neustart | Mitten in der Nutzung App beenden (wegwischen), neu öffnen: Stand da? |
 | ☐ | Wie im Browser | Alle Funktionen des Programms einmal durchgehen: fehlt etwas? |
-| ☐ | Exportieren | Speichern oder Teilen landet im Teilen-Blatt bzw. in der Dateien-App |
 | ☐ | Ränder | Nichts unter der Kamera-Aussparung oder der Home-Leiste |
 | ☐ | Tastatur | Eingabefelder bleiben sichtbar, wenn die Tastatur erscheint |
 | ☐ | Datumswechsel | Falls die App datumsabhängig ist: Datum auf morgen stellen, verhält sie sich richtig? |

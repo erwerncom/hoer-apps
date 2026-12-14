@@ -7,7 +7,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Töne auch bei eingeschaltetem Stummschalter (Tontest E2; seit Baustein 02 nativ nötig). Nicht entfernen.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
-        // Nach Unterbrechungen (Teilen-Blatt, Anruf) die Tonsitzung wieder aktivieren.
+        // Nach Unterbrechungen (Anruf, andere Apps) die Tonsitzung wieder aktivieren.
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }

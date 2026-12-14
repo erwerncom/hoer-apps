@@ -16,7 +16,7 @@ Stufe 2: Ein Schritt zum Nachbarton oder ein Sprung weiter weg?
 Stufe 3: Eine Tonlinie aus vier bis sechs Tönen. Du legst den Verlauf mit ▲ ▼ = nach.
 
 SERIE OHNE STRAFE
-Die Tageslinie wächst mit jedem Treffer. Die Serie zeigt, an wie vielen Tagen dieser Woche du gespielt hast. Ein verpasster Tag kostet nichts. Zum Weitergeben teilst du nur deine Linie, sie verrät keine Lösung.
+Die Tageslinie wächst mit jedem Treffer. Die Serie zeigt, an wie vielen Tagen dieser Woche du gespielt hast. Ein verpasster Tag kostet nichts.
 
 FREIES ÜBEN UND STATISTIK
 Willst du mehr, übst du ohne Limit, gemischt oder nach Stufe. Die Statistik zeigt gespielte Tage, Durchschnitt, beste Runde und Treffer je Stufe.

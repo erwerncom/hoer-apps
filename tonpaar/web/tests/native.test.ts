@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { ladeSpeicher, teilenMit } from "../src/native";
+import { describe, it, expect } from "vitest";
+import { ladeSpeicher } from "../src/native";
 
 function prefs(init: Record<string, string> = {}) {
   const m = { ...init };
@@ -28,19 +28,6 @@ describe("Speicher-Umzug", () => {
     const bad = { get: async () => { throw new Error("x"); }, set: async () => {} };
     const ls = { getItem: () => { throw new Error("gesperrt"); } };
     expect(await ladeSpeicher(bad, ls)).toEqual({});
-  });
-});
-
-describe("Teilen", () => {
-  it("meldet geteilt, abgebrochen und Fehler", async () => {
-    expect(await teilenMit({ share: vi.fn().mockResolvedValue({}) })("a")).toBe("geteilt");
-    expect(await teilenMit({ share: vi.fn().mockRejectedValue(new Error("Share canceled")) })("a")).toBe("abgebrochen");
-    expect(await teilenMit({ share: vi.fn().mockRejectedValue(new Error("boom")) })("a")).toBe("fehler");
-  });
-  it("übergibt den Text", async () => {
-    const share = vi.fn().mockResolvedValue({});
-    await teilenMit({ share })("Tonpaar");
-    expect(share).toHaveBeenCalledWith({ text: "Tonpaar" });
   });
 });
 

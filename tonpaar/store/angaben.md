@@ -16,10 +16,10 @@ Eintragen und Absenden machst du selbst.
   vulgäre Sprache, medizinische Inhalte: jeweils **Keine** (gegen den Inhalt prüfen)
 - Uneingeschränkter Webzugriff: **Nein**
 - Von Nutzern erstellte Inhalte, Chat, Nachrichten an andere: **Nein**
-- Social-Media-Funktionen: **Keine** (Teilen nur über das Teilen-Blatt von iOS)
+- Social-Media-Funktionen: **Keine** (kein Teilen)
 - Werbung: **Nein** · In-App-Käufe: **Nein**
 - Geprüft in Baustein 04: stimmt alles weiter (reines Hörrätsel, keine Texteingabe, kein Web, kein Konto).
-  Teilen nur über das iOS-Teilen-Blatt, kein eigenes soziales Netz.
+  Kein Teilen, kein eigenes soziales Netz.
 
 ## Exportkontrolle
 - Verschlüsselung: **Nein** (Info.plist: ITSAppUsesNonExemptEncryption = NO)

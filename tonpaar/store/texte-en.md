@@ -16,7 +16,7 @@ Level 2: A step to the neighbouring tone or a leap further away?
 Level 3: A line of four to six tones. You trace its shape with ▲ ▼ =.
 
 STREAK WITHOUT PENALTY
-Your day line grows with every hit. The streak shows on how many days this week you played. A missed day costs nothing. To share, you only pass on your line, which gives no answer away.
+Your day line grows with every hit. The streak shows on how many days this week you played. A missed day costs nothing.
 
 FREE PRACTICE AND STATISTICS
 Want more? Practise without limit, mixed or by level. Statistics show days played, average, best round and hits per level.

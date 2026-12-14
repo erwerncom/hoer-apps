@@ -75,9 +75,6 @@ p{margin:0 0 10px}
 .marks{display:grid;gap:6px;margin:10px 0}
 .marks div{display:flex;justify-content:space-between;align-items:center;font-size:calc(14px*var(--ts));color:var(--mut)}
 .marks span.s{letter-spacing:3px;color:var(--ink);font-weight:800}
-.share{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0}
-.share pre{margin:0 0 8px;font-family:inherit;font-weight:700;font-size:calc(18px*var(--ts));line-height:1.45;letter-spacing:.06em;white-space:pre-wrap;user-select:all;-webkit-user-select:all}
-.msg{font-size:calc(13px*var(--ts));color:var(--mut);min-height:18px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .sec{border-top:1px solid var(--line);padding:16px 0}
 .sec h2{margin-top:0}
@@ -144,8 +141,8 @@ const TEXT = {
     low: 'Tiefer', same: 'Gleich', high: 'Höher', step: 'Schritt', leap: 'Sprung', stepHint: 'Schritt: höchstens ein Ganzton · Sprung: weiter',
     replay: 'Nochmal hören', back: 'Zurück', check: 'Prüfen', next: 'Weiter', toResult: 'Zum Ergebnis', slotHint: 'Schritt {k}: höher, tiefer oder gleich?',
     right: 'Richtig', wrong: 'Daneben', listen: 'Anhören', yours: 'deins', was: 'Es war: {a}', semis: '{n} Halbtöne', semi1: '1 Halbton', interval: 'Intervall: {n}',
-    resTitle: 'Runde geschafft', resOf: 'von {n} richtig', shareTitle: 'Zum Weitergeben', copy: 'Teilen', copied: 'Kopiert.', copyFail: 'Kopieren ging hier nicht. Tippe auf den Text, um ihn zu markieren.',
-    shareNote: 'Deine Linie steigt bei jedem Treffer und fällt bei jedem Fehler. Sie verrät keine Lösung.', home: 'Zur Startseite', tomorrow: 'Morgen gibt es zehn neue Rätsel, für alle dieselben.',
+    resTitle: 'Runde geschafft', resOf: 'von {n} richtig',
+    home: 'Zur Startseite', tomorrow: 'Morgen gibt es zehn neue Rätsel, für alle dieselben.',
     nextQ: 'Nächstes Rätsel', mixed: 'Gemischt', practiceScore: 'In dieser Übung: {r} von {n}',
     skip: 'Überspringen', stepOf: 'Karte {i} von {n}', i1t: 'Hör zu', i1: 'Tippe auf den Knopf. Du hörst zwei Töne nacheinander.', playDemo: 'Töne abspielen', hearQ: 'Hörst du die Töne?', yes: 'Ja', no: 'Nein',
     muteHelp: 'Prüfe den Stummschalter an der Seite des iPhones und drehe die Lautstärke auf. Dann noch einmal abspielen.',
@@ -167,8 +164,8 @@ const TEXT = {
     low: 'Lower', same: 'Same', high: 'Higher', step: 'Step', leap: 'Leap', stepHint: 'Step: a whole tone at most · Leap: further',
     replay: 'Listen again', back: 'Back', check: 'Check', next: 'Next', toResult: 'See result', slotHint: 'Step {k}: higher, lower or same?',
     right: 'Correct', wrong: 'Missed', listen: 'Listen', yours: 'yours', was: 'It was: {a}', semis: '{n} semitones', semi1: '1 semitone', interval: 'Interval: {n}',
-    resTitle: 'Round complete', resOf: 'of {n} correct', shareTitle: 'To share', copy: 'Share', copied: 'Copied.', copyFail: 'Copying is blocked here. Tap the text to select it.',
-    shareNote: 'Your line rises with every hit and falls with every miss. It gives no answer away.', home: 'Back to start', tomorrow: 'Tomorrow brings ten new puzzles, the same for everyone.',
+    resTitle: 'Round complete', resOf: 'of {n} correct',
+    home: 'Back to start', tomorrow: 'Tomorrow brings ten new puzzles, the same for everyone.',
     nextQ: 'Next puzzle', mixed: 'Mixed', practiceScore: 'This session: {r} of {n}',
     skip: 'Skip', stepOf: 'Card {i} of {n}', i1t: 'Listen', i1: 'Tap the button. You will hear two tones, one after the other.', playDemo: 'Play tones', hearQ: 'Can you hear the tones?', yes: 'Yes', no: 'No',
     muteHelp: 'Check the silent switch on the side of the iPhone and turn the volume up. Then play again.',
@@ -450,7 +447,7 @@ function rundeKopf() {
     <div class="chips">${chip(0, t('mixed'))}${chip(1, '1')}${chip(2, '2')}${chip(3, '3')}</div>`;
 }
 
-/* ===== Baustein 4: Ergebnis und Teilen (eigene Zeichen, keine Lösung verraten) ===== */
+/* ===== Baustein 4: Ergebnis ===== */
 function tagesLinie(a, gross) {
   const W = 300, H = gross ? 120 : 90, n = 10, px = 16;
   const x = i => px + i * (W - 2 * px) / (n - 1);
@@ -466,10 +463,6 @@ function tagesLinie(a, gross) {
       : `<circle cx="${x(i).toFixed(1)}" cy="${yv(ys[i]).toFixed(1)}" r="7" fill="${a[i].ok ? 'var(--ink)' : 'var(--card)'}" stroke="var(--ink)" stroke-width="2.5"/>`).join('')}
   </svg>`;
 }
-function teilenText(k, tag) {
-  const [y, m, d] = k.split('-');
-  return `Tonpaar ${+d}.${+m}. · ${tag.score}/10\n` + tag.a.map(x => x && x.ok ? '▲' : '▼').join('');
-}
 function ergebnis() {
   Klang.stopp();
   const k = R ? R.k : tagSchluessel(), tag = S.days[k];
@@ -479,21 +472,9 @@ function ergebnis() {
     <div class="score">${tag.score}<span class="muted" style="font-size:calc(18px*var(--ts));font-weight:600"> ${esc(t('resOf', { n: 10 }))}</span></div>
     <div class="fig">${tagesLinie(tag.a, true)}</div>
     <div class="marks">${[1, 2, 3].map(st => `<div><span>${esc(stufeText(st))}</span><span class="s" aria-label="${esc(gruppe(st).replace(/●/g, '✓ ').replace(/○/g, '✗ '))}">${gruppe(st)}</span></div>`).join('')}</div>
-    <div class="share"><div class="lbl">${esc(t('shareTitle'))}</div><pre id="teilen">${esc(teilenText(k, tag))}</pre>
-      <button class="pill" data-act="kopieren">${esc(t('copy'))}</button> <span class="msg" id="msg"></span>
-      <p class="muted" style="margin:8px 0 0">${esc(t('shareNote'))}</p></div>
     <div class="hero" style="margin-top:6px">${wocheHTML()}</div>
     <p class="muted" style="text-align:center">${esc(t('tomorrow'))}</p>
     <div class="stack"><button class="secondary" data-act="ueben">${esc(t('practice'))}</button></div>`);
-}
-function kopieren() {
-  const el = document.getElementById('teilen'), msg = document.getElementById('msg'), txt = el.textContent;
-  const markieren = () => { try { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) { /* Markieren nicht möglich */ } msg.textContent = t('copyFail'); };
-  const kopie = () => { try { navigator.clipboard.writeText(txt).then(() => { msg.textContent = t('copied'); Haptik.tipp(); }, markieren); } catch (e) { markieren(); } };
-  if (!Native.app) { kopie(); return; }
-  // Teilen-Blatt unterbricht die Tonsitzung: beim nächsten Tipp neu entsperren (Stummschalter)
-  Haptik.tipp();
-  Native.teilen(txt).then(r => { Klang.entsperrt = false; if (r === 'fehler') kopie(); });
 }
 
 /* ===== Baustein 5: Serie ohne Strafe und Statistik auf dem Gerät ===== */
@@ -592,7 +573,6 @@ const AKT = {
   loeschen: () => { R.eingabe = R.eingabe.slice(0, -1); slotsZeigen(); },
   pruefen: () => { if (R.eingabe.length === aktuell().noten.length - 1) aufloesen(R.eingabe); },
   weiter: () => weiter(),
-  kopieren: () => kopieren(),
   info: () => infoSeite(),
   recht: v => rechtSeite(v),
   howto: () => infoSeite('sec-how'),

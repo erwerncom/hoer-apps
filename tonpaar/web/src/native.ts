@@ -1,6 +1,5 @@
 import { Preferences } from "@capacitor/preferences";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
-import { Share } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
 
 export const KEYS = ["lang", "days", "intro", "haptik"] as const;
@@ -36,19 +35,6 @@ export async function ladeSpeicher(
   return out;
 }
 
-export type Teilen = (text: string) => Promise<"geteilt" | "abgebrochen" | "fehler">;
-
-export function teilenMit(share: { share(o: { text: string }): Promise<unknown> }): Teilen {
-  return async (text) => {
-    try {
-      await share.share({ text });
-      return "geteilt";
-    } catch (e) {
-      return /cancel/i.test(String((e as Error)?.message ?? e)) ? "abgebrochen" : "fehler";
-    }
-  };
-}
-
 const STILE: Record<string, ImpactStyle> = {
   LIGHT: ImpactStyle.Light, MEDIUM: ImpactStyle.Medium, HEAVY: ImpactStyle.Heavy,
 };
@@ -80,7 +66,6 @@ export const Native = {
     if (!this.app) return;
     Haptics.impact({ style: STILE[stil] ?? ImpactStyle.Light }).catch(() => {});
   },
-  teilen: teilenMit(Share),
   textFaktor,
 };
 

@@ -16,19 +16,26 @@ on:
         type: choice
         options: [simulator, testflight]
         default: simulator
+      sprache:
+        description: "Sprache des Simulators und der Store-Bilder (nur simulator)"
+        required: false
+        type: choice
+        options: [de, en]
+        default: de
       runner:
         description: "Mac-Rechner von GitHub"
         required: false
         default: macos-15
 
 concurrency:
-  group: tonpaar-${{ inputs.ziel }}-${{ github.ref }}
+  group: tonpaar-${{ inputs.ziel }}-${{ inputs.sprache || 'de' }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   TEAM_ID: 4U7B9W2632
   MARKETING_VERSION: "1.0"
   BUILD_NUMMER: ${{ github.run_number }}
+  SPRACHE: ${{ inputs.sprache || 'de' }}
 
 jobs:
   bauen:
@@ -66,7 +73,7 @@ jobs:
 
       - name: Schaufenster einhängen (nur Simulator, nie TestFlight/Store)
         if: inputs.ziel == 'simulator'
-        run: python3 ../werkzeug/tonpaar-schaufenster.py web/dist de
+        run: python3 ../werkzeug/tonpaar-schaufenster.py web/dist "$SPRACHE"
 
       - name: Web-Teil ins iOS-Projekt übernehmen (cap sync)
         run: npx cap sync ios
@@ -119,8 +126,9 @@ jobs:
           GERAET=$(xcrun simctl create "Tonpaar ${NAME//_/ }" "$TYP" "$RT")
           echo "GERAET=$GERAET" >> $GITHUB_ENV
           xcrun simctl boot "$GERAET"; xcrun simctl bootstatus "$GERAET" -b
-          xcrun simctl spawn "$GERAET" defaults write -g AppleLanguages -array de
-          xcrun simctl spawn "$GERAET" defaults write -g AppleLocale -string de_DE
+          if [ "$SPRACHE" = en ]; then LOC=en_US; else LOC=de_DE; fi
+          xcrun simctl spawn "$GERAET" defaults write -g AppleLanguages -array "$SPRACHE"
+          xcrun simctl spawn "$GERAET" defaults write -g AppleLocale -string "$LOC"
           xcrun simctl shutdown "$GERAET"
           xcrun simctl boot "$GERAET"; xcrun simctl bootstatus "$GERAET" -b
           xcrun simctl spawn "$GERAET" defaults read -g AppleLanguages | tr -d '\n '; echo
@@ -137,6 +145,9 @@ jobs:
             xcrun simctl terminate "$GERAET" "$ID" 2>/dev/null || true
             xcrun simctl uninstall "$GERAET" "$ID" 2>/dev/null || true
             xcrun simctl ui "$GERAET" appearance "$MODUS"
+            # Neustart, damit der Home-Bildschirm (SpringBoard) im gewählten Erscheinungsbild frisch zeichnet
+            xcrun simctl shutdown "$GERAET"; xcrun simctl boot "$GERAET"; xcrun simctl bootstatus "$GERAET" -b >/dev/null
+            xcrun simctl ui "$GERAET" appearance "$MODUS"; echo "Erscheinungsbild: $(xcrun simctl ui "$GERAET" appearance)"
             xcrun simctl status_bar "$GERAET" override --time "9:41" --batteryState charged --batteryLevel 100 \
               --cellularMode active --cellularBars 4 --wifiMode active --wifiBars 3 --dataNetwork wifi
             xcrun simctl install "$GERAET" "$APP"
@@ -156,11 +167,8 @@ jobs:
             sleep 2
             xcrun simctl launch --console-pty --terminate-running-process "$GERAET" "$ID" > $KONSOLE 2>&1 &
             APPPID=$!
-            sleep 5
-            kill -INT $VIDPID 2>/dev/null || true; wait $VIDPID 2>/dev/null || true
-            if [ "$MODUS" = dark ]; then FARBE=151a21; else FARBE=ffd84a; fi
-            swift ../werkzeug/startbild-aus-video.swift "$VIDEO" ../protokolle/start-$MODUS "../bilder/$MODUS/startbild.png" "$FARBE" \
-              | tail -n 60 || echo "$MODUS: Startbild nicht im Video gefunden"
+            # Video im Hintergrund nach 5 s beenden; ausgewertet wird erst nach dem Durchlauf (nichts darf die Bilder verzögern)
+            ( sleep 5; kill -INT $VIDPID 2>/dev/null || true ) &
             NR=0; SERIE=0
             for Z in $ZUSTAENDE; do
               NR=$((NR + 1)); GEFUNDEN=0
@@ -170,7 +178,7 @@ jobs:
                 sleep 0.5
               done
               if [ $GEFUNDEN = 1 ]; then
-                sleep 2
+                sleep 2   # Neuzeichnen abwarten; die App hält jeden Zustand 10 s
                 xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/$(printf %02d $NR)-$Z.png" >/dev/null
                 echo "$MODUS $NR $Z: Bild"
               else
@@ -187,6 +195,10 @@ jobs:
             sleep 4
             xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/home-nachher.png" >/dev/null && echo "$MODUS: Home-Bildschirm nachher"
             grep -h "SCHAUFENSTER" $KONSOLE $STROM | sort -u | tail -n 15 || true
+            wait $VIDPID 2>/dev/null || true
+            if [ "$MODUS" = dark ]; then FARBE=151a21; else FARBE=ffd84a; fi
+            swift ../werkzeug/startbild-aus-video.swift "$VIDEO" ../protokolle/start-$MODUS "../bilder/$MODUS/startbild.png" "$FARBE" \
+              | tail -n 8 || echo "$MODUS: Startbild nicht im Video gefunden"
           }
           durchlauf light
           durchlauf dark
@@ -197,12 +209,19 @@ jobs:
           ANZ=$(ls ../bilder/*/[0-9]*.png 2>/dev/null | wc -l | tr -d ' ')
           echo "ERGEBNIS Bilder: $ANZ von 20 Zuständen"
           [ "$ANZ" = 20 ] || exit 1
+          # Jedes der 10 Bilder je Durchlauf muss anders sein (sonst wurde ein Zustand verpasst)
+          for M in light dark; do
+            shasum -a 256 ../bilder/$M/[0-9]*.png | tee ../protokolle/sha-$M.txt
+            VERSCHIEDEN=$(cut -d' ' -f1 ../protokolle/sha-$M.txt | sort -u | wc -l | tr -d ' ')
+            echo "ERGEBNIS sha $M: $VERSCHIEDEN von 10 verschieden"
+            [ "$VERSCHIEDEN" = 10 ] || { echo "➡ $M: gleiche Bilder für verschiedene Zustände"; exit 1; }
+          done
 
       - name: Bilder und Protokolle ablegen
         if: always() && inputs.ziel == 'simulator'
         uses: actions/upload-artifact@v4
         with:
-          name: tonpaar-bilder
+          name: tonpaar-bilder-${{ inputs.sprache || 'de' }}
           path: |
             bilder/
             protokolle/
