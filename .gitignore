@@ -1,3 +1,4 @@
 node_modules/
 */ios/
+!tonpaar/ios/
 .DS_Store

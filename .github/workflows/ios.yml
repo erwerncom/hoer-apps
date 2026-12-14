@@ -5,6 +5,9 @@ name: iPhone-Apps (Simulator)
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "tonpaar/**"
+      - ".github/workflows/tonpaar.yml"
   workflow_dispatch:
 
 concurrency:

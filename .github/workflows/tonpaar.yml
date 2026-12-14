@@ -1,0 +1,315 @@
+# Baut Tonpaar (Unterordner tonpaar/, Subtree von erwerncom/tonpaar) für das iPhone.
+# Ziel simulator: Simulator-Bau auf dem neuesten iPhone „Pro Max“ (6,9 Zoll) auf Deutsch, Store-Bilder hell und
+#   dunkel über das Schaufenster-Skript (nur hier eingehängt), Artefakt „tonpaar-bilder“.
+# Ziel testflight: signierter Bau und Upload zu App Store Connect (de.tonpaar.app), danach Prüf-Job.
+# Das eingecheckte tonpaar/ios/ bleibt (eigener AppDelegate mit Tonsitzung playback): kein „cap add ios“.
+# Schlüssel aus den Secrets ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8; er wird nie ausgegeben und am Ende gelöscht.
+name: Tonpaar (Simulator oder TestFlight)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ziel:
+        description: "simulator (Store-Bilder) oder testflight (Upload)"
+        required: true
+        type: choice
+        options: [simulator, testflight]
+        default: simulator
+      runner:
+        description: "Mac-Rechner von GitHub"
+        required: false
+        default: macos-15
+
+concurrency:
+  group: tonpaar-${{ inputs.ziel }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TEAM_ID: 4U7B9W2632
+  MARKETING_VERSION: "1.0"
+  BUILD_NUMMER: ${{ github.run_number }}
+
+jobs:
+  bauen:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: tonpaar
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Neuestes Xcode wählen (Apple verlangt für Uploads das aktuelle iOS-SDK)
+        run: |
+          echo "Installiert:"; ls -d /Applications/Xcode*.app
+          NEU=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|release_candidate|_rc' \
+                | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -1 | cut -d' ' -f2)
+          echo "Gewählt: $NEU"
+          sudo xcode-select -s "$NEU/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS-SDK: $SDK"
+          if [ "${SDK%%.*}" -lt 26 ]; then echo "➡ iOS-SDK $SDK ist zu alt für App-Store-Uploads (mindestens 26 nötig)"; exit 1; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tonpaar/package-lock.json
+
+      - name: Abhängigkeiten
+        run: npm ci --no-audit --no-fund
+
+      - name: Web-Teil bauen (Rechtstexte, Typprüfung, Vite)
+        run: npm run build
+
+      - name: Schaufenster einhängen (nur Simulator, nie TestFlight/Store)
+        if: inputs.ziel == 'simulator'
+        run: python3 ../werkzeug/tonpaar-schaufenster.py web/dist de
+
+      - name: Web-Teil ins iOS-Projekt übernehmen (cap sync)
+        run: npx cap sync ios
+
+      - name: Sicherstellen, dass kein Schaufenster im Store-Bau steckt
+        if: inputs.ziel == 'testflight'
+        run: |
+          if grep -rl "schaufenster" web/dist ios/App/App/public; then echo "➡ Schaufenster im Store-Bau gefunden"; exit 1; fi
+          echo "✓ kein Schaufenster im Bau"
+
+      # ---------------- Ziel simulator ----------------
+      - name: Für den Simulator bauen
+        if: inputs.ziel == 'simulator'
+        working-directory: tonpaar/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tee ../../../bau-tonpaar.log | tail -n 40
+
+      - name: Simulator anlegen (neuestes iPhone Pro Max, Deutsch)
+        if: inputs.ziel == 'simulator'
+        run: |
+          read RT TYP NAME < <(xcrun simctl list runtimes -j | python3 -c "
+          import json, re, sys
+          rt = [r for r in json.load(sys.stdin)['runtimes'] if r.get('platform') == 'iOS' and r.get('isAvailable')]
+          rt.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
+          r = rt[-1]
+          typen = [d for d in r.get('supportedDeviceTypes', []) if 'Pro Max' in d['name']]
+          typen.sort(key=lambda d: int((re.findall(r'\d+', d['name']) or ['0'])[0]))
+          d = typen[-1]
+          print(r['identifier'], d['identifier'], d['name'].replace(' ', '_'))")
+          echo "Laufzeit $RT, Gerät ${NAME//_/ }"
+          GERAET=$(xcrun simctl create "Tonpaar ${NAME//_/ }" "$TYP" "$RT")
+          echo "GERAET=$GERAET" >> $GITHUB_ENV
+          xcrun simctl boot "$GERAET"; xcrun simctl bootstatus "$GERAET" -b
+          xcrun simctl spawn "$GERAET" defaults write -g AppleLanguages -array de
+          xcrun simctl spawn "$GERAET" defaults write -g AppleLocale -string de_DE
+          xcrun simctl shutdown "$GERAET"
+          xcrun simctl boot "$GERAET"; xcrun simctl bootstatus "$GERAET" -b
+          xcrun simctl spawn "$GERAET" defaults read -g AppleLanguages | tr -d '\n '; echo
+
+      - name: Store-Bilder hell und dunkel
+        if: inputs.ziel == 'simulator'
+        run: |
+          APP=$(find ios/App/build/Build/Products -name "App.app" -maxdepth 3 | head -1)
+          ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          ZUSTAENDE="einstieg-hoeren einstieg-linie start-leer frage-stufe1 aufloesung-richtig tonlinie-teilweise aufloesung-tonlinie ergebnis start-fertig statistik"
+          mkdir -p ../bilder ../protokolle
+          durchlauf() {
+            MODUS=$1
+            xcrun simctl terminate "$GERAET" "$ID" 2>/dev/null || true
+            xcrun simctl uninstall "$GERAET" "$ID" 2>/dev/null || true
+            xcrun simctl ui "$GERAET" appearance "$MODUS"
+            xcrun simctl status_bar "$GERAET" override --time "9:41" --batteryState charged --batteryLevel 100 \
+              --cellularMode active --cellularBars 4 --wifiMode active --wifiBars 3 --dataNetwork wifi
+            xcrun simctl install "$GERAET" "$APP"
+            mkdir -p ../bilder/$MODUS
+            KONSOLE=../protokolle/konsole-$MODUS.log; STROM=../protokolle/logstream-$MODUS.log
+            : > $KONSOLE; : > $STROM
+            xcrun simctl spawn "$GERAET" log stream --style compact --predicate 'eventMessage CONTAINS "SCHAUFENSTER"' > $STROM 2>&1 &
+            LOGPID=$!
+            sleep 2
+            xcrun simctl launch --console-pty --terminate-running-process "$GERAET" "$ID" > $KONSOLE 2>&1 &
+            APPPID=$!
+            NR=0; SERIE=0
+            for Z in $ZUSTAENDE; do
+              NR=$((NR + 1)); GEFUNDEN=0
+              for i in $(seq 1 90); do
+                if grep -h -q "SCHAUFENSTER $NR $Z" $KONSOLE $STROM 2>/dev/null; then GEFUNDEN=1; break; fi
+                if grep -h -q "SCHAUFENSTER FEHLER" $KONSOLE $STROM 2>/dev/null; then grep -h "SCHAUFENSTER FEHLER" $KONSOLE $STROM | head -3; break 2; fi
+                sleep 0.5
+              done
+              if [ $GEFUNDEN = 1 ]; then
+                sleep 2
+                xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/$(printf %02d $NR)-$Z.png" >/dev/null
+                echo "$MODUS $NR $Z: Bild"
+              else
+                echo "$MODUS $NR $Z: keine Meldung aus der App, weiter mit Serienbildern"; SERIE=1; break
+              fi
+            done
+            if [ $SERIE = 1 ]; then
+              for k in $(seq -w 1 80); do xcrun simctl io "$GERAET" screenshot "../bilder/$MODUS/serie-$k.png" >/dev/null; sleep 2.5; done
+            fi
+            sleep 3
+            kill $LOGPID $APPPID 2>/dev/null || true
+            grep -h "SCHAUFENSTER" $KONSOLE $STROM | sort -u | tail -n 15 || true
+          }
+          durchlauf light
+          durchlauf dark
+          xcrun simctl status_bar "$GERAET" clear || true
+          echo "Bilder:"; for f in ../bilder/*/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
+          ANZ=$(ls ../bilder/*/[0-9]*.png 2>/dev/null | wc -l | tr -d ' ')
+          echo "ERGEBNIS Bilder: $ANZ von 20 Zuständen"
+          [ "$ANZ" = 20 ] || exit 1
+
+      - name: Bilder und Protokolle ablegen
+        if: always() && inputs.ziel == 'simulator'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tonpaar-bilder
+          path: |
+            bilder/
+            protokolle/
+            bau-tonpaar.log
+          if-no-files-found: ignore
+
+      # ---------------- Ziel testflight ----------------
+      - name: Version, Build-Nummer, Verschlüsselung und Bundle-ID setzen
+        if: inputs.ziel == 'testflight'
+        run: |
+          P=ios/App/App/Info.plist
+          setze() { /usr/libexec/PlistBuddy -c "Set :$1 $3" $P 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" $P; }
+          setze CFBundleShortVersionString string "$MARKETING_VERSION"
+          setze CFBundleVersion string "$BUILD_NUMMER"
+          setze ITSAppUsesNonExemptEncryption bool false
+          ID=$(python3 -c "import json;print(json.load(open('capacitor.config.json'))['appId'])")
+          [ "$ID" = "de.tonpaar.app" ] || { echo "➡ Bundle-ID $ID statt de.tonpaar.app"; exit 1; }
+          echo "BUNDLE_ID=$ID" >> $GITHUB_ENV
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E "s/PRODUCT_BUNDLE_IDENTIFIER = [^;]+;/PRODUCT_BUNDLE_IDENTIFIER = $ID;/" $PBX
+          sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $MARKETING_VERSION;/; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = $BUILD_NUMMER;/" $PBX
+          echo "Bundle-ID $ID, Version $MARKETING_VERSION ($BUILD_NUMMER)"
+          grep -E "PRODUCT_BUNDLE_IDENTIFIER|MARKETING_VERSION|CURRENT_PROJECT_VERSION" $PBX | sort -u
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :ITSAppUsesNonExemptEncryption" $P
+
+      - name: Schlüssel ablegen
+        if: inputs.ziel == 'testflight'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p ~/private_keys
+          KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          printf '%s\n' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$KID.p8
+          chmod 600 ~/private_keys/AuthKey_$KID.p8
+          grep -q "BEGIN PRIVATE KEY" ~/private_keys/AuthKey_$KID.p8 || { echo "➡ ASC_KEY_P8 ist keine .p8-Datei"; exit 1; }
+          echo "Schlüssel abgelegt (Inhalt wird nicht ausgegeben)."
+
+      - name: Archiv bauen (automatisch signiert)
+        if: inputs.ziel == 'testflight'
+        working-directory: tonpaar/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ISS=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$KID.p8 \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=$TEAM_ID \
+            archive | tee ../../../archiv-tonpaar.log | grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)|Signing Identity|Provisioning Profile" | tail -n 60
+
+      - name: Exportieren und zu App Store Connect hochladen
+        if: inputs.ziel == 'testflight'
+        working-directory: tonpaar/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ISS=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$KID.p8 \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            | tee ../../../export-tonpaar.log | tail -n 60
+          echo "✓ Tonpaar ($BUNDLE_ID) Version $MARKETING_VERSION ($BUILD_NUMMER) hochgeladen"
+
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -rf ~/private_keys
+
+      - name: Protokolle ablegen
+        if: always() && inputs.ziel == 'testflight'
+        uses: actions/upload-artifact@v4
+        with:
+          name: testflight-tonpaar
+          path: |
+            archiv-tonpaar.log
+            export-tonpaar.log
+          if-no-files-found: ignore
+
+  pruefen:
+    needs: bauen
+    if: ${{ !cancelled() && inputs.ziel == 'testflight' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Werkzeuge
+        run: pip install --quiet pyjwt cryptography requests
+
+      - name: Build in TestFlight prüfen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 - <<'PY'
+          import os, time, jwt, requests
+          def kopf():
+              j = int(time.time())
+              t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"].strip(), "iat": j, "exp": j + 900, "aud": "appstoreconnect-v1"},
+                             os.environ["ASC_KEY_P8"].strip(), algorithm="ES256",
+                             headers={"kid": os.environ["ASC_KEY_ID"].strip(), "typ": "JWT"})
+              return {"Authorization": "Bearer " + t}
+          api = "https://api.appstoreconnect.apple.com/v1"
+          nummer = os.environ["BUILD_NUMMER"]
+          r = requests.get(f"{api}/apps", headers=kopf(), params={"filter[bundleId]": "de.tonpaar.app"}, timeout=30)
+          d = r.json().get("data", []) if r.status_code == 200 else []
+          if not d:
+              print(f"tonpaar: App-Eintrag nicht gefunden ({r.status_code})"); raise SystemExit(1)
+          aid = d[0]["id"]
+          print("App-Eintrag", aid, d[0]["attributes"].get("name"))
+          ende = time.time() + 20 * 60
+          while True:
+              r = requests.get(f"{api}/builds", headers=kopf(), params={"filter[app]": aid, "filter[version]": nummer, "limit": 5}, timeout=30)
+              b = r.json().get("data", []) if r.status_code == 200 else []
+              stand = b[0]["attributes"].get("processingState") if b else "noch nicht sichtbar"
+              print(time.strftime("%H:%M:%S"), "tonpaar:", stand, flush=True)
+              if stand not in ("noch nicht sichtbar", "PROCESSING") or time.time() > ende: break
+              time.sleep(60)
+          print("ERGEBNIS Build", nummer, "| tonpaar:", stand)
+          PY

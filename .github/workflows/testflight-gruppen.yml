@@ -1,5 +1,8 @@
 # Legt je App eine interne TestFlight-Gruppe „Intern“ (Zugriff auf alle Builds) an und trägt den Tester ein (Tutor D1.t4).
 # Zeigt außerdem den Verarbeitungsstand der neuesten Builds. Schlüssel aus den Secrets; er wird nie ausgegeben.
+# Eingabe apps wählt die Apps (Standard: die drei Hör-Apps wie bisher; „tonpaar“ nur für Tonpaar).
+# Fehlt der Tester in einer Gruppe, wird er zuerst als vorhandener Tester hinzugefügt; Entfernen und
+# Neu-Anlegen (neu_anlegen) nur, wenn alle vier Apps gewählt sind, damit keine andere App ihn verliert.
 name: TestFlight-Gruppen einrichten
 
 on:
@@ -12,6 +15,10 @@ on:
         description: "Tester entfernen und mit allen Gruppen neu anlegen, falls er nur an einzelne Apps gebunden ist"
         type: boolean
         default: false
+      apps:
+        description: "Welche Apps, durch Komma getrennt (vorleser, reisefuehrer, notizbuch, tonpaar)"
+        required: false
+        default: "vorleser,reisefuehrer,notizbuch"
 
 jobs:
   gruppen:
@@ -28,6 +35,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           TESTER: ${{ inputs.tester }}
           NEU: ${{ inputs.neu_anlegen }}
+          APPS: ${{ inputs.apps || 'vorleser,reisefuehrer,notizbuch' }}
         run: |
           python3 - <<'PY'
           import os, sys, time, jwt, requests
@@ -41,6 +49,13 @@ jobs:
           tester = os.environ["TESTER"].strip()
           fehler = 0
           gruppen_ids = {}
+          alle = {"vorleser": "de.hoerapps.vorleser", "reisefuehrer": "de.hoerapps.reisefuehrer",
+                  "notizbuch": "de.hoerapps.notizbuch", "tonpaar": "de.tonpaar.app"}
+          wahl = [a.strip() for a in os.environ["APPS"].split(",") if a.strip()]
+          unbekannt = [a for a in wahl if a not in alle]
+          if unbekannt or not wahl:
+              print("FEHLER unbekannte oder keine Apps:", unbekannt or "(leer)"); sys.exit(1)
+          print("Apps:", ", ".join(wahl))
 
           # Tester muss Nutzer in App Store Connect sein (interne Tester)
           r = requests.get(f"{api}/users", headers=kopf(), params={"filter[username]": tester}, timeout=30)
@@ -50,7 +65,7 @@ jobs:
           vor = nutzer[0]["attributes"].get("firstName", "") if nutzer else ""
           nach = nutzer[0]["attributes"].get("lastName", "") if nutzer else ""
 
-          for name, bid in [("vorleser", "de.hoerapps.vorleser"), ("reisefuehrer", "de.hoerapps.reisefuehrer"), ("notizbuch", "de.hoerapps.notizbuch")]:
+          for name, bid in [(a, alle[a]) for a in wahl]:
               r = requests.get(f"{api}/apps", headers=kopf(), params={"filter[bundleId]": bid}, timeout=30)
               d = r.json().get("data", []) if r.status_code == 200 else []
               if not d:
@@ -90,13 +105,25 @@ jobs:
           if fehlt:
               r = requests.get(f"{api}/betaTesters", headers=kopf(), params={"limit": 200}, timeout=30)
               vorhanden = [t for t in r.json().get("data", []) if t["attributes"].get("email", "").lower() == tester.lower()]
-              if vorhanden and os.environ.get("NEU") == "true":
+              if vorhanden:
+                  # Vorhandenen Tester der Gruppe hinzufügen (ändert seine anderen Gruppen nicht)
+                  rest = []
+                  for n in fehlt:
+                      r = requests.post(f"{api}/betaGroups/{gruppen_ids[n]}/relationships/betaTesters", headers=kopf(),
+                                        json={"data": [{"type": "betaTesters", "id": vorhanden[0]["id"]}]}, timeout=30)
+                      print(f"{n}: vorhandenen Tester hinzufügen:", r.status_code, "ok" if r.status_code in (200, 201, 204) else " ".join(r.text.split())[:300])
+                      if r.status_code not in (200, 201, 204): rest.append(n)
+                  fehlt = rest
+              if fehlt and vorhanden and os.environ.get("NEU") == "true" and set(wahl) != set(alle):
+                  print("neu_anlegen nur mit allen vier Apps erlaubt (sonst verliert er die anderen Gruppen)"); fehler += 1
+                  fehlt = []
+              elif fehlt and vorhanden and os.environ.get("NEU") == "true":
                   r = requests.delete(f"{api}/betaTesters/{vorhanden[0]['id']}", headers=kopf(), timeout=30)
                   print("Tester entfernt, um ihn mit allen Gruppen neu anzulegen:", r.status_code)
                   fehlt = list(gruppen_ids)
                   time.sleep(5)
-              elif vorhanden:
-                  print("Tester ist an andere Apps gebunden; Neu-Anlage mit neu_anlegen=true"); fehler += 1
+              elif fehlt and vorhanden:
+                  print("Tester ist an andere Apps gebunden; Neu-Anlage mit neu_anlegen=true (alle vier Apps)"); fehler += 1
                   fehlt = []
               if fehlt:
                   daten = {"data": {"type": "betaTesters", "attributes": {"email": tester, "firstName": vor, "lastName": nach},
