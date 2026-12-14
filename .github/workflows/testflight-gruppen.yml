@@ -1,0 +1,93 @@
+# Legt je App eine interne TestFlight-Gruppe „Intern“ (Zugriff auf alle Builds) an und trägt den Tester ein (Tutor D1.t4).
+# Zeigt außerdem den Verarbeitungsstand der neuesten Builds. Schlüssel aus den Secrets; er wird nie ausgegeben.
+name: TestFlight-Gruppen einrichten
+
+on:
+  workflow_dispatch:
+    inputs:
+      tester:
+        description: "Apple-ID des internen Testers (muss Nutzer in App Store Connect sein)"
+        required: true
+
+jobs:
+  gruppen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Werkzeuge
+        run: pip install --quiet pyjwt cryptography requests
+
+      - name: Gruppen und Tester
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TESTER: ${{ inputs.tester }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, time, jwt, requests
+          def kopf():
+              j = int(time.time())
+              t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"].strip(), "iat": j, "exp": j + 900, "aud": "appstoreconnect-v1"},
+                             os.environ["ASC_KEY_P8"].strip(), algorithm="ES256",
+                             headers={"kid": os.environ["ASC_KEY_ID"].strip(), "typ": "JWT"})
+              return {"Authorization": "Bearer " + t, "Content-Type": "application/json"}
+          api = "https://api.appstoreconnect.apple.com/v1"
+          tester = os.environ["TESTER"].strip()
+          fehler = 0
+
+          # Tester muss Nutzer in App Store Connect sein (interne Tester)
+          r = requests.get(f"{api}/users", headers=kopf(), params={"filter[username]": tester}, timeout=30)
+          nutzer = r.json().get("data", []) if r.status_code == 200 else []
+          print("Nutzer in App Store Connect:", "ja" if nutzer else f"nein ({r.status_code})",
+                "| Rollen:", nutzer[0]["attributes"].get("roles") if nutzer else "-")
+          vor = nutzer[0]["attributes"].get("firstName", "") if nutzer else ""
+          nach = nutzer[0]["attributes"].get("lastName", "") if nutzer else ""
+
+          for name, bid in [("vorleser", "de.hoerapps.vorleser"), ("reisefuehrer", "de.hoerapps.reisefuehrer"), ("notizbuch", "de.hoerapps.notizbuch")]:
+              r = requests.get(f"{api}/apps", headers=kopf(), params={"filter[bundleId]": bid}, timeout=30)
+              d = r.json().get("data", []) if r.status_code == 200 else []
+              if not d:
+                  print(f"FEHLER {name}: App nicht gefunden ({r.status_code})"); fehler += 1; continue
+              app = d[0]["id"]
+
+              # Builds und Stand
+              r = requests.get(f"{api}/builds", headers=kopf(), params={"filter[app]": app, "sort": "-uploadedDate", "limit": 3,
+                               "fields[builds]": "version,processingState,usesNonExemptEncryption,uploadedDate,expired"}, timeout=30)
+              for b in r.json().get("data", []):
+                  a = b["attributes"]
+                  print(f"  {name} Build {a.get('version')}: {a.get('processingState')}, Verschlüsselung {a.get('usesNonExemptEncryption')}, hochgeladen {a.get('uploadedDate')}")
+
+              # Gruppe „Intern“
+              r = requests.get(f"{api}/apps/{app}/betaGroups", headers=kopf(), params={"limit": 50}, timeout=30)
+              gruppen = [g for g in r.json().get("data", []) if g["attributes"]["name"] == "Intern"]
+              if gruppen:
+                  gid = gruppen[0]["id"]; print(f"{name}: Gruppe Intern schon da")
+              else:
+                  daten = {"data": {"type": "betaGroups",
+                                    "attributes": {"name": "Intern", "isInternalGroup": True, "hasAccessToAllBuilds": True},
+                                    "relationships": {"app": {"data": {"type": "apps", "id": app}}}}}
+                  r = requests.post(f"{api}/betaGroups", headers=kopf(), json=daten, timeout=30)
+                  if r.status_code != 201:
+                      print(f"FEHLER {name}: Gruppe anlegen {r.status_code} {r.text[:400]}"); fehler += 1; continue
+                  gid = r.json()["data"]["id"]; print(f"{name}: Gruppe Intern angelegt")
+
+              # Tester in die Gruppe
+              r = requests.get(f"{api}/betaGroups/{gid}/betaTesters", headers=kopf(), params={"limit": 200}, timeout=30)
+              if any(t["attributes"].get("email", "").lower() == tester.lower() for t in r.json().get("data", [])):
+                  print(f"{name}: Tester schon in der Gruppe"); continue
+              r = requests.get(f"{api}/betaTesters", headers=kopf(), params={"filter[email]": tester}, timeout=30)
+              vorhanden = r.json().get("data", []) if r.status_code == 200 else []
+              if vorhanden:
+                  r = requests.post(f"{api}/betaGroups/{gid}/relationships/betaTesters", headers=kopf(),
+                                    json={"data": [{"type": "betaTesters", "id": vorhanden[0]["id"]}]}, timeout=30)
+                  ok = r.status_code in (200, 204)
+              else:
+                  daten = {"data": {"type": "betaTesters", "attributes": {"email": tester, "firstName": vor, "lastName": nach},
+                                    "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": gid}]}}}}
+                  r = requests.post(f"{api}/betaTesters", headers=kopf(), json=daten, timeout=30)
+                  ok = r.status_code == 201
+              print(f"{name}: Tester eingetragen" if ok else f"FEHLER {name}: Tester {r.status_code} {r.text[:400]}")
+              fehler += 0 if ok else 1
+          sys.exit(1 if fehler else 0)
+          PY
