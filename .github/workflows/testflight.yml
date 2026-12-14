@@ -122,14 +122,31 @@ jobs:
           set -o pipefail
           KID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
           ISS=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+          LOG=../../../archiv-${{ matrix.app }}.log
+          if xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath ~/private_keys/AuthKey_$KID.p8 \
             -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
             CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=$TEAM_ID \
-            archive | tee ../../../archiv-${{ matrix.app }}.log | grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)|Signing Identity|Provisioning Profile" | tail -n 60
+            archive > "$LOG" 2>&1; then
+            grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)|Signing Identity|Provisioning Profile" "$LOG" | tail -n 60
+          elif grep -q "maximum number of certificates" "$LOG"; then
+            # 14.12.2026: Jeder Cloud-Mac legt beim signierten Archiv ein neues Entwicklerzertifikat an; ist die Höchstzahl erreicht,
+            # wird unsigniert archiviert und erst beim Export über die Cloud-Signierung von Apple signiert. Kein Zertifikat wird widerrufen.
+            grep -E "error:" "$LOG" | tail -n 5
+            echo "Zertifikat-Höchstzahl erreicht: Archiv unsigniert, Signatur beim Export (Cloud-Signierung)"
+            rm -rf "$RUNNER_TEMP/App.xcarchive"
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              archive 2>&1 | tee ../../../archiv-${{ matrix.app }}-unsigniert.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" | tail -n 60
+          else
+            grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)|Signing Identity|Provisioning Profile" "$LOG" | tail -n 60
+            exit 1
+          fi
 
       - name: Exportieren und zu App Store Connect hochladen
         working-directory: ${{ matrix.app }}/ios/App
