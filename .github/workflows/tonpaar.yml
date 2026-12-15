@@ -282,6 +282,19 @@ jobs:
             CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=$TEAM_ID \
             archive | tee ../../../archiv-tonpaar.log | grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)|Signing Identity|Provisioning Profile" | tail -n 60
 
+      - name: App-Sprachen im gebauten App.app prüfen (de.lproj, en.lproj, CFBundleLocalizations)
+        if: inputs.ziel == 'testflight'
+        run: |
+          A="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          for l in de en; do
+            [ -f "$A/$l.lproj/InfoPlist.strings" ] && echo "✓ $l.lproj im App.app" || { echo "➡ $l.lproj fehlt im App.app"; exit 1; }
+          done
+          L=$(/usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$A/Info.plist" | tr -d ' {}\n' | sed 's/Array//')
+          R=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDevelopmentRegion" "$A/Info.plist")
+          echo "CFBundleLocalizations: $L | CFBundleDevelopmentRegion: $R"
+          [ "$L" = "deen" ] && [ "$R" = "de" ] || { echo "➡ Sprachangaben im App.app falsch"; exit 1; }
+          echo "✓ App-Sprachen de, en"
+
       - name: Exportieren und zu App Store Connect hochladen
         if: inputs.ziel == 'testflight'
         working-directory: tonpaar/ios/App

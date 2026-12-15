@@ -1,0 +1,56 @@
+# Legt eine neue Version von Tonpaar (de.tonpaar.app, App-ID 6847255069) per App Store Connect API an:
+# übernimmt alle Angaben der Vorlage-Version, setzt „Neuerungen“ de/en, ordnet den Build zu
+# (wartet, bis er VALID ist), Veröffentlichung automatisch nach Freigabe, und reicht auf Wunsch ein.
+# Öffentliches Repository: ausgegeben werden nur Status und Längen, nie Schlüssel oder Kontaktdaten.
+name: Tonpaar Update einreichen
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Neue Version"
+        required: true
+        default: "1.0.1"
+      vorlage:
+        description: "Version, deren Angaben übernommen werden"
+        required: true
+        default: "1.0"
+      build:
+        description: "Build-Nummer (Run-Nummer des testflight-Laufs)"
+        required: true
+      neu_de:
+        description: "Neuerungen (Deutsch)"
+        required: true
+      neu_en:
+        description: "Neuerungen (Englisch)"
+        required: true
+      einreichen:
+        description: "Zur Prüfung einreichen"
+        required: true
+        type: choice
+        options: [nein, ja]
+        default: nein
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Werkzeuge
+        run: pip install --quiet pyjwt cryptography requests
+      - name: Version anlegen, Build zuordnen, einreichen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          NEU_DE: ${{ inputs.neu_de }}
+          NEU_EN: ${{ inputs.neu_en }}
+        run: |
+          python3 werkzeug/tonpaar-update.py --app 6847255069 --version "${{ inputs.version }}" \
+            --vorlage "${{ inputs.vorlage }}" --build "${{ inputs.build }}" \
+            --neu-de "$NEU_DE" --neu-en "$NEU_EN" --warte-minuten 90 \
+            $( [ "${{ inputs.einreichen }}" = ja ] && echo --einreichen )
