@@ -1,5 +1,8 @@
 # Hör-Apps: Vorleser, Reiseführer Vietnam, Vietnam-Notizbuch
 
+> **Öffentlich seit 15.12.2026. Nur für diese vier Apps; neue Apps kommen in ein eigenes, privates Repository.**  
+> Die vier Apps: Vorleser, Reiseführer Vietnam, Vietnam-Notizbuch und Tonpaar (Ordner `tonpaar/`).
+
 Drei getrennte iPhone-Apps (Capacitor 9.2.0, Node ≥ 24). Gebaut nur in der Cloud (GitHub Actions), begleitet vom Tutor
 „Vorleser, Reiseführer und Notizbuch als iPhone-Apps“ (https://claude.ai/artifact/F7GKafQ2wt87Tk9rfsPiqw).
 
