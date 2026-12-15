@@ -33,7 +33,7 @@ concurrency:
 
 env:
   TEAM_ID: 4U7B9W2632
-  MARKETING_VERSION: "1.0"
+  MARKETING_VERSION: "1.0.1"
   BUILD_NUMMER: ${{ github.run_number }}
   SPRACHE: ${{ inputs.sprache || 'de' }}
 
