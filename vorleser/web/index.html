@@ -4461,9 +4461,71 @@ async function schreiberWerden(){
   });
 }
 if (!(await schreiberWerden())) ZWEIT = true;
-const VORLADEN = await idbVorladen(), LS_STAND = loadState();
+/* Nie still verwerfen (16.12.2026, Wertungs-Reparatur E, Wunsch des Nutzers): Wird eine Eingabe (Wertung, Chip, Wischen,
+   Wertungspause, Ziel) abgelehnt oder nicht gespeichert, erscheint eine rote Meldung oben, die stehen bleibt, bis sie angetippt wird.
+   Gleiche Meldungen stapeln sich nicht, sondern zählen hoch. Jede Meldung steht auch im Protokoll (console.warn, im iPhone im Geräteprotokoll). */
+function rotMeldung(text){
+  try {
+    text = String(text || "");
+    (window.ROT_MELDUNGEN = window.ROT_MELDUNGEN || []).push({ text, am: Date.now() });
+    try { console.warn("[vorleser-verworfen] " + text); } catch(e){ /* nur Protokoll */ }
+    const wurzel = document.fullscreenElement || document.body; if (!wurzel) return;
+    let box = document.getElementById("rotMeldungen");
+    if (!box){ box = document.createElement("div"); box.id = "rotMeldungen"; box.setAttribute("role", "alert");
+      box.style.cssText = "position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483600;display:flex;flex-direction:column;gap:6px;width:min(560px,calc(100vw - 24px));pointer-events:none"; }
+    if (box.parentNode !== wurzel) wurzel.appendChild(box);
+    for (const x of box.children) if (x.dataset.t === text){ const n = (+x.dataset.n || 1) + 1; x.dataset.n = n; x.querySelector(".rm-n").textContent = " (" + n + "×)"; return; }
+    const m = document.createElement("button"); m.type = "button"; m.className = "rot-meldung"; m.dataset.t = text; m.dataset.n = 1;
+    m.style.cssText = "pointer-events:auto;background:#B3261E;color:#fff;border:2px solid #fff;border-radius:12px;padding:10px 14px;font:600 15px/1.35 system-ui,-apple-system,sans-serif;text-align:left;box-shadow:0 4px 18px rgba(0,0,0,.45);cursor:pointer;min-height:44px";
+    m.innerHTML = "⚠ " + text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]) + '<span class="rm-n"></span> <span style="font-weight:400;opacity:.9">· Tippen schließt</span>';
+    m.addEventListener("pointerdown", ev => ev.stopPropagation(), true);
+    m.onclick = ev => { ev.stopPropagation(); ev.preventDefault(); m.remove(); };
+    box.appendChild(m);
+  } catch(e){ /* die Meldung darf nichts stören */ }
+}
+function speicherFehlerZeigen(t){ rotMeldung(t); }
+// Nach jeder Eingabe, die gespeichert sein soll: kann dieses Gerät gerade nicht speichern, sagt es das sofort (statt nur in der Liste)
+function eingabeGesichert(was){
+  try {
+    const grund = ZWEIT ? "der Vorleser ist in einem anderen Fenster offen" : VERALTET ? "ein anderes Fenster hat neuere Stränge gespeichert" : IDB_SPERRE ? "der gespeicherte Stand ist gerade nicht lesbar" : !storageOk ? "dieses Gerät erlaubt gerade kein Speichern" : "";
+    if (grund) rotMeldung(was + " ist nicht gespeichert: " + grund + ". Nach einem Neustart fehlt sie.");
+  } catch(e){ /* nur Hinweis */ }
+}
+/* Stand als Datei der App (16.12.2026, Wertungs-Reparatur B): Auf dem iPhone zeigte die App „Dieser Browser erlaubt der App kein
+   Speichern“: IndexedDB öffnete in der App-Hülle nicht innerhalb der Frist (oder gar nicht), und der ganze Stand passte nicht in
+   localStorage (rund 5 MB). Danach gingen Wertungen und Hörstand beim Neustart verloren. In der App liegt der Stand deshalb
+   zusätzlich als Datei im Gerät (Capacitor Filesystem, Ordner der App, erst Zwischendatei, dann umbenennen). Beim Start gilt der
+   neueste vollständige Stand aus Datei, IndexedDB und localStorage (Feld _am); nichts wird gelöscht. */
+const STAND_DATEI = "hoer/vorleser/stand/stand.json";
+const DATEI_FS = (() => { try { return window.HOER && HOER.nativ && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem || null; } catch(e){ return null; } })();
+let dateiOk = false, dateiLaeuft = false, dateiWartet = null, dateiFehler = "";
+async function dateiStandLesen(){
+  if (!DATEI_FS) return null;
+  for (const pf of [STAND_DATEI, STAND_DATEI + ".neu"]){   // Absturz beim Umbenennen: die Zwischendatei gilt
+    try { const r = await DATEI_FS.readFile({ path: pf, directory: "DATA", encoding: "utf8" }); const x = JSON.parse(r.data); dateiOk = true; if (x && typeof x === "object") return x; }
+    catch(e){ const t = String((e && (e.message || e.errorMessage)) || e); if (!/does not exist|not exist|no such file|ENOENT|not found/i.test(t)) dateiFehler = t.slice(0, 160); }
+  }
+  return null;
+}
+function dateiStand(txt){
+  if (!DATEI_FS) return;
+  dateiWartet = txt; if (dateiLaeuft) return;
+  dateiLaeuft = true; const t = dateiWartet; dateiWartet = null;
+  (async () => {
+    const z = STAND_DATEI + ".neu";
+    await DATEI_FS.writeFile({ path: z, directory: "DATA", encoding: "utf8", data: t, recursive: true });
+    try { await DATEI_FS.deleteFile({ path: STAND_DATEI, directory: "DATA" }); } catch(e){ /* gab es noch nicht */ }
+    await DATEI_FS.rename({ from: z, to: STAND_DATEI, directory: "DATA", toDirectory: "DATA" });
+  })().then(() => { dateiOk = true; dateiFehler = ""; }, e => { dateiOk = false; dateiFehler = String((e && (e.message || e.errorMessage)) || e).slice(0, 160); speicherFehlerZeigen("Der Stand ließ sich nicht als Datei im iPhone sichern (" + dateiFehler + ")."); })
+    .then(() => { dateiLaeuft = false; const vorher = storageOk; storageOk = (!!IDB && idbOk) || lsOk || dateiOk; if (vorher !== storageOk) try { if (!VIEW.sid) renderList(); } catch(e){} if (dateiWartet) dateiStand(dateiWartet); });
+}
+const SPEICHER_T0 = Date.now();
+const VORLADEN = await idbVorladen(), LS_STAND = loadState(), DATEI_STAND = await dateiStandLesen();
+const amVon = x => +(x && x._am) || 0;
+try { console.log("[vorleser-speicher] idb " + (VORLADEN.fehlt ? "fehlt" : "ok") + " · localStorage " + (LS_STAND ? (LS_STAND._idb ? "Marke" : "Stand") : "leer") + " · Datei " + (DATEI_FS ? (DATEI_STAND ? "Stand" : "leer" + (dateiFehler ? " (" + dateiFehler + ")" : "")) : "ohne App") + " · " + (Date.now() - SPEICHER_T0) + " ms"); } catch(e){ /* nur Protokoll */ }
 let S;
-if (VORLADEN.stand && (!LS_STAND || LS_STAND._idb || (+VORLADEN.stand._am || 0) >= (+LS_STAND._am || 0))) S = VORLADEN.stand;
+if (DATEI_STAND && amVon(DATEI_STAND) >= amVon(VORLADEN.stand) && (!LS_STAND || amVon(DATEI_STAND) >= amVon(LS_STAND))) S = DATEI_STAND;   // 16.12.2026: neuester Stand aus der Datei der App
+else if (VORLADEN.stand && (!LS_STAND || LS_STAND._idb || (+VORLADEN.stand._am || 0) >= (+LS_STAND._am || 0))) S = VORLADEN.stand;
 else if (LS_STAND && LS_STAND._idb){ S = {}; if (VORLADEN.fehlt) IDB_SPERRE = true; }   // der Stand liegt in IndexedDB, das gerade nicht lesbar ist: nichts überschreiben
 else S = LS_STAND || {};
 delete S._idb;
@@ -4503,8 +4565,8 @@ let saveTimer = null, idbWartet = null, idbLaeuft = false;
 function idbStand(txt){
   idbWartet = txt; if (idbLaeuft) return;
   idbLaeuft = true; const t = idbWartet; idbWartet = null;
-  idbTx("stand", "readwrite", os => os.put(t, KEY)).then(() => { idbOk = true; }, () => { idbOk = false; })
-    .then(() => { idbLaeuft = false; const vorher = storageOk; storageOk = idbOk || lsOk; if (vorher !== storageOk) try { if (!VIEW.sid) renderList(); } catch(e){} if (idbWartet) idbStand(idbWartet); });
+  idbTx("stand", "readwrite", os => os.put(t, KEY)).then(() => { idbOk = true; }, e => { idbOk = false; if (!lsOk && !(DATEI_FS && dateiOk)) rotMeldung("Der Stand ließ sich nicht speichern (" + String((e && e.message) || e).slice(0, 100) + "). Wertungen und Hörstand fehlen nach einem Neustart."); })
+    .then(() => { idbLaeuft = false; const vorher = storageOk; storageOk = idbOk || lsOk || (!!DATEI_FS && dateiOk); if (vorher !== storageOk) try { if (!VIEW.sid) renderList(); } catch(e){} if (idbWartet) idbStand(idbWartet); });
 }
 const KEY_IDS = KEY + "-ids";
 function idsLesen(){ try { const x = JSON.parse(localStorage.getItem(KEY_IDS) || "null"); return x && Array.isArray(x.ids) ? x : { ids: [], weg: {} }; } catch(e){ return { ids: [], weg: {} }; } }
@@ -4517,11 +4579,12 @@ function speichernJetzt(){
   let txt; try { S._am = Date.now(); txt = JSON.stringify(S); } catch(e){ return; }
   try { localStorage.setItem(KEY_EINST, JSON.stringify({ buehne: S.buehne === true, engine: S.engine, am: S._am })); } catch(e){ /* Sicherung ist eine Zugabe */ }
   if (IDB) idbStand(txt);
+  if (DATEI_FS) dateiStand(txt);   // 16.12.2026: in der App immer auch als Datei
   const marke = () => JSON.stringify({ _idb: true, _am: S._am });
   const ganz = !IDB || txt.length < 1500000;
   try { localStorage.setItem(KEY, ganz ? txt : marke()); lsOk = ganz; }
   catch(e){ lsOk = false; if (IDB) try { localStorage.setItem(KEY, marke()); } catch(e2){ try { localStorage.removeItem(KEY); localStorage.setItem(KEY, marke()); } catch(e3){} } }
-  storageOk = (!!IDB && idbOk) || lsOk;
+  storageOk = (!!IDB && idbOk) || lsOk || (!!DATEI_FS && dateiOk);
   for (const [k, t] of Object.entries(weg)) if (!(+t > Date.now() - 90 * 864e5)) delete weg[k];
   try { localStorage.setItem(KEY_IDS, JSON.stringify({ ids: Object.keys(S.straenge), weg, am: S._am })); } catch(e){ /* ohne Liste bleibt nur die Sperre */ }
 }
@@ -6130,9 +6193,9 @@ function removeGoal(zid){
   const st = curStrand(); if (!st) return;
   const z = st.ziele.find(x => x.id === zid); if (!z || z.entfernt || z.weg) return;
   if (!z.eigen && !z.nachtrag){
-    if (zielZu(st, z)) return;   // 19.11.2026: Wertungspause – ✕ ist eine Wertung
+    if (zielZu(st, z)){ rotMeldung("Ziel nicht entfernt: ✕ ist eine Wertung, und " + (wpAn() ? "⏸ die Wertungspause ist an" : "dieser Teil lief in der Wertungspause")); return; }   // 19.11.2026: Wertungspause – ✕ ist eine Wertung
     z.weg = true; z.wegAm = new Date().toISOString(); delete z.gut;   // ✕ und 👍 schließen sich aus
-    save(true); renderChips();
+    save(true); eingabeGesichert("Das Entfernen des Ziels"); renderChips();
     return;
   }
   // Läuft gerade dieses Ziel (oder sein Nachtrag), endet sein Teil nach wenigen Sätzen an einer Gedankengrenze;
@@ -6171,11 +6234,12 @@ function removeGoal(zid){
 const gutFaehig = z => !!z && !z.eigen && !z.nachtrag && !z.entfernt && !z.weg;
 function gutSetzen(st, zid, an){
   const z = st && st.ziele.find(x => x.id === zid);
-  if (!gutFaehig(z) || zielZu(st, z)) return false;   // 19.11.2026: Wertungspause
+  if (!gutFaehig(z)) return false;
+  if (zielZu(st, z)){ rotMeldung("Ziel nicht gewertet: " + (wpAn() ? "⏸ Wertungspause ist an" : "dieser Teil lief in der Wertungspause")); return false; }   // 19.11.2026: Wertungspause
   const neu = an == null ? !z.gut : !!an;
   if (!!z.gut === neu) return false;
   if (neu) z.gut = true; else delete z.gut;
-  save(true);
+  save(true); eingabeGesichert("Die Ziel-Wertung");
   if (curStrand() === st){ renderChips(); try { holoZiele(); } catch(e){} }
   return true;
 }
@@ -7423,7 +7487,10 @@ async function wertLaden(){
       if (!teile.has(x.teil)) fremd.set(d.id, x); });
     if (window.HOER) try { const m = JSON.parse(localStorage.getItem(WERT_LOKAL) || "{}"); for (const [id, x] of Object.entries(m)) if (!(id in WERT_STAND) && x){ WERT_STAND[id] = x.h || ""; WERT_TEIL[id] = x.t || ""; } } catch(e){ /* ohne gemerkten Stand */ }
     WERT_FREMD = fremd; wertGeladen = true; wertSichern();
-  } catch(e){ /* ohne Sicherung weiter */ }
+  } catch(e){   // 16.12.2026: nicht mehr still – ohne geladenen Stand wurde keine Wertung gesendet
+    rotMeldung("Die Szenen-Wertungen ließen sich gerade nicht abgleichen (" + String((e && e.message) || e).slice(0, 100) + "); neuer Versuch in 30 s");
+    setTimeout(() => { if (!wertGeladen) wertLaden(); }, 30000);
+  }
 }
 async function wertSichern(){
   if (!ARENA_DB || wertLaeuft || !wertGeladen) return; wertLaeuft = true;
@@ -7431,7 +7498,8 @@ async function wertSichern(){
     const { aus, teile, zeit } = wertDaten();
     for (const [id, d] of aus){
       const h = spiegelHash(JSON.stringify(d)); if (WERT_STAND[id] === h) continue;
-      try { await ARENA_DB.doc(WERT_SAMMLUNG + "/" + id).set(Object.assign({}, d, { h, am: Date.now() }, zeit.has(id) ? { ca: zeit.get(id) } : {})); WERT_STAND[id] = h; WERT_TEIL[id] = d.teil; WERT_FREMD.delete(id); wertLokal(id, h, d.teil); } catch(e){}
+      try { await ARENA_DB.doc(WERT_SAMMLUNG + "/" + id).set(Object.assign({}, d, { h, am: Date.now() }, zeit.has(id) ? { ca: zeit.get(id) } : {})); WERT_STAND[id] = h; WERT_TEIL[id] = d.teil; WERT_FREMD.delete(id); wertLokal(id, h, d.teil); }
+      catch(e){ rotMeldung("Eine Szenen-Wertung ließ sich nicht " + (window.HOER ? "in den Ausgang zur VM legen" : "sichern") + " (" + String((e && e.message) || e).slice(0, 100) + "); sie bleibt im Gerät, neuer Versuch beim nächsten Werten"); }
     }
     for (const id of Object.keys(WERT_STAND)) if (!aus.has(id) && teile.has(WERT_TEIL[id])){   // Wertung hier zurückgenommen
       try { await ARENA_DB.doc(WERT_SAMMLUNG + "/" + id).delete(); delete WERT_STAND[id]; delete WERT_TEIL[id]; wertLokal(id, null); } catch(e){}
@@ -8266,7 +8334,7 @@ function wpZieleSperren(el, st){
   if (!el || !st) return;
   el.querySelectorAll("[data-gut],[data-rm],[data-hzgut],[data-hzrm],[data-dggut],[data-dgrm],[data-nv-ja],[data-nv]").forEach(b => {
     const d = b.dataset, id = d.gut || d.rm || d.hzgut || d.hzrm || d.dggut || d.dgrm || d.nvJa || d.nv, z = st.ziele.find(x => x.id === id);
-    if (zielZu(st, z)){ b.disabled = true; b.title = wpAn() ? "⏸ Wertungspause: Ziele werden gerade nicht gewertet" : "Lief in der Wertungspause: bleibt ohne Wertung"; }
+    if (zielZu(st, z)){ b.setAttribute("aria-disabled", "true"); b.style.opacity = ".45"; b.title = wpAn() ? "⏸ Wertungspause: Ziele werden gerade nicht gewertet" : "Lief in der Wertungspause: bleibt ohne Wertung"; }
   });
 }
 // Ein Schalter für alle Stellen (Player, Bühne, Mobile Version, Doppelbetrieb, Fernbedienung)
@@ -8835,6 +8903,7 @@ function studioZugVon(p, sz){
 function studioTeiler(p){ const ts = teilStudio(p); return Math.max(1, ((p && p.holo && p.holo.szenen) || []).filter(x => x && x.foto && !szKaputt(x) && (!x.foto.studio || !ts || x.foto.studio === ts.studio)).length); }
 var STUDIO_IDS = ["fotoplatziert", "fotofalsch", "zeichnungplatziert", "zeichnungfalsch", "bildergaenzt", "regiegenug", "bildbekannt"];   // 28.11.2026: drei neue Bild-Chips
 function studioSignal(e, id, p){
+  if (!T) return;   // 16.12.2026: ohne Turnier (App) zählt nur die lokale Wertung
   if (!e || !e.studio || e.idx < 0 || !STUDIO_IDS.includes(id)) return;
   T.signal(e.studio, { id: "s" + e.idx + "-" + id, art: "szene-" + id, p: (+p || 0) / studioTeiler(e.p) }).catch(() => {});
 }
@@ -8864,6 +8933,7 @@ function redGewicht(id){ try { const V = T && T.vertrag("redaktion"), k = V && V
 // Eigene Skala (07.11.2026): Kriterien mit skala „eigen“ zählen beim Redakteur als eigenes Signal ohne Punkte
 function redEigen(id){ try { const V = T && T.vertrag("redaktion"), k = V && V.kriterien.find(x => x && x.id === id); return !!(k && k.skala === "eigen"); } catch(e){ return false; } }
 function redSignal(e, id, p, an){
+  if (!T) return;   // 16.12.2026: ohne Turnier (App) zählt nur die lokale Wertung
   if (!e || !e.red || e.idx < 0) return;
   if (!trifftRed(id)) return;   // 28.11.2026: neue Bild-Chips treffen den Redakteur nie
   if (STUDIO_IDS.includes(id) && teilMitStudio(e.p)) return;   // 27.11.2026: die Foto-Chips trifft hier das Fotostudio, nicht mehr den Redakteur
@@ -8881,6 +8951,7 @@ function manGewicht(id){ try { const V = T && T.vertrag("manager"), k = V && V.k
 // 08.11.2026: je Teil gemittelt über die Szenen, die er selbst zugeordnet hat (wie beim Redakteur), damit mehr Szenen keinen Vorteil bringen
 function manTeiler(p){ return Math.max(1, ((p && p.holo && p.holo.szenen) || []).filter(x => x && !manAus(x)).length); }
 function manSignal(e, id, p, eigen){
+  if (!T) return;   // 16.12.2026: ohne Turnier (App) zählt nur die lokale Wertung
   if (!e || !e.man || e.idx < 0 || manAus(e.sz)) return;
   if (!trifftManager(id)) return;   // 28.11.2026: die schweren Bild-Abzüge treffen nur das Fotostudio
   T.signal(e.man, Object.assign({ id: "s" + e.idx + "-" + id, art: "szene-" + id, p: (+p || 0) / manTeiler(e.p) }, eigen && !(+p) ? { eigen: id } : {})).catch(() => {});
@@ -8950,6 +9021,7 @@ function spezialAbgleich(st){
 const NEG_ANZAHL = (st, k) => (((st.holoMaengel || {})[k] || {}).gruende || []).filter(trifftRegie).length + ((st.holoVerpasst || {})[k] ? 1 : 0);   // 28.11.2026: nur Mängel, die den Regisseur treffen
 // Experiment (08.11.2026): zählt auf eigener Skala für Regisseur und Manager, nur solange die Szene keinen negativen Chip hat; nur Anzeige
 function experimentAbgleich(st, e){
+  if (!T) return;   // 16.12.2026: ohne Turnier (App) zählt nur die lokale Wertung
   if (!e) return;
   const plus = ((st.holoPlus || {})[e.key] || {}).gruende || [], gilt = plus.includes("experiment") && !NEG_ANZAHL(st, e.key);
   for (const zug of e.zuege) T.bewerte(zug, "experiment", gilt).catch(() => {});
@@ -8989,6 +9061,7 @@ function teuerSignal(st, key){
   if (e.neu) manSignal(e, "teuer", 0, an);
 }
 function verpasstSignal(st, key){
+  if (!T) return;   // 16.12.2026: ohne Turnier (App) zählt nur die lokale Wertung
   const [zid, ix] = String(key).split("#"), e = einheit(st, zid, ix == null ? -1 : +ix); if (!e) return;
   const wert = (st.holoVerpasst || {})[key] ? -0.5 : 0;
   for (const zug of e.zuege) T.signal(zug, { id: "gelegenheit", art: "verpasste-gelegenheit", p: wert }).catch(() => {});
@@ -9379,19 +9452,20 @@ function szeneWertungText(st, k){
   return "Wertung dieser Szene: " + z(pkt) + " Punkte" + (eigen.length ? " · eigene Skala: " + eigen.map(x => x + " +1").join(", ") : "");
 }
 function plusUmschalten(st, e, id){
-  if (!e || wertungZu(st, e.key)) return;   // 19.11.2026: Wertungspause
+  if (!e){ rotMeldung("Nicht gewertet: Zu dieser Stelle gibt es keine wertbare Szene"); return; }
+  if (wertungZu(st, e.key)){ rotMeldung("Nicht gewertet: Diese Szene lief in der Wertungspause und bleibt ohne Wertung"); return; }   // 19.11.2026: Wertungspause
   const k = e.key, m = st.holoPlus = st.holoPlus || {}, alt = (m[k] && m[k].gruende) || [], an = !alt.includes(id);
   const neu = an ? alt.concat([id]) : alt.filter(x => x !== id);
   if (neu.length) m[k] = { gruende: neu, am: new Date().toISOString() }; else delete m[k];
-  merkeRueckmeldung(st, k); save(true); strangFreigabePruefen(st);
+  merkeRueckmeldung(st, k); save(true); eingabeGesichert("Die Wertung"); strangFreigabePruefen(st);
   const war = e.idx >= 0 ? !!(e.p.neutralSz || {})[e.idx] : !!e.p.neutral, ohneNeg = !(((st.holoMaengel || {})[k] || {}).gruende || []).length;
   const neuR = neu.filter(trifftRegie), ohneNegR = !(((st.holoMaengel || {})[k] || {}).gruende || []).filter(trifftRegie).length;   // 28.11.2026: was den Regisseur trifft
   HOLO.trifft = an ? { key: e.key, text: trifftText(id, e) } : null;
   if (id === "experiment"){ experimentAbgleich(st, e); }
-  else if (trifftRegie(id)) for (const zug of e.zuege) T.bewerte(zug, id, an).then(() => {   // war die Szene schon neutral gewertet und ist jetzt nichts mehr gewählt, gilt sie wieder als neutral
+  else if (T && trifftRegie(id)) for (const zug of e.zuege) T.bewerte(zug, id, an).then(() => {   // war die Szene schon neutral gewertet und ist jetzt nichts mehr gewählt, gilt sie wieder als neutral
     if (!neuR.length && war && ohneNegR) return T.bewerte(zug, "nichts", true);
   }).catch(() => {});
-  if (!neu.length && war && ohneNeg && id === "experiment") for (const zug of e.zuege) T.bewerte(zug, "nichts", true).catch(() => {});
+  if (T && !neu.length && war && ohneNeg && id === "experiment") for (const zug of e.zuege) T.bewerte(zug, "nichts", true).catch(() => {});
   if (e.neu){
     if (id !== "experiment") { const g = manGewicht(id); manSignal(e, id, an ? g : 0, (id === "ergaenzt") && an); }
     if (neu.length) redSignal(e, "ungesehen", 0); else if (war && ohneNeg) redSignal(e, "ungesehen", UNGESEHEN_PUNKTE);
@@ -9400,16 +9474,16 @@ function plusUmschalten(st, e, id){
   if (istBildPlus(id)) studioSignal(e, id, an ? studioGewicht(id) : 0);   // 27.11.2026: Fotostudio
 }
 function verpasstUmschalten(st, k){
-  if (wertungZu(st, k)) return;   // 19.11.2026: Wertungspause
+  if (wertungZu(st, k)){ rotMeldung("Nicht gewertet: Diese Szene lief in der Wertungspause und bleibt ohne Wertung"); return; }   // 19.11.2026: Wertungspause
   const m = st.holoVerpasst = st.holoVerpasst || {};
   if (m[k]) delete m[k]; else m[k] = { am: new Date().toISOString() };
-  merkeRueckmeldung(st, k); save(true); strangFreigabePruefen(st); verpasstSignal(st, k);
+  merkeRueckmeldung(st, k); save(true); eingabeGesichert("Die Wertung"); strangFreigabePruefen(st); verpasstSignal(st, k);
   const [zid, ix] = String(k).split("#"), e = einheit(st, zid, ix == null ? -1 : +ix);
   HOLO.trifft = m[k] ? { key: k, text: trifftText("verpasst", e) } : null;
   if (e && e.neu){ if (m[k]) redSignal(e, "ungesehen", 0); experimentAbgleich(st, e); }
 }
 function mangelUmschalten(st, mk, g){
-  if (wertungZu(st, mk)) return;   // 19.11.2026: Wertungspause
+  if (wertungZu(st, mk)){ rotMeldung("Nicht gewertet: Diese Szene lief in der Wertungspause und bleibt ohne Wertung"); return; }   // 19.11.2026: Wertungspause
   const m = st.holoMaengel = st.holoMaengel || {}, vorher = m[mk] || null, alt = (vorher && vorher.gruende) || [];
   const neu = alt.includes(g) ? alt.filter(x => x !== g) : alt.concat([g]);
   if (neu.length) m[mk] = Object.assign({}, vorher || {}, { gruende: neu, am: new Date().toISOString() });
@@ -9417,7 +9491,7 @@ function mangelUmschalten(st, mk, g){
   else delete m[mk];
   if (!darstMaengel(alt).length !== !darstMaengel(neu).length || alt.includes("fotofalsch") !== neu.includes("fotofalsch") || alt.includes("zeichnungfalsch") !== neu.includes("zeichnungfalsch") || alt.includes("regiegenug") !== neu.includes("regiegenug") || alt.includes("bildbekannt") !== neu.includes("bildbekannt") || (vorher && vorher.abzug)) holoNegSignal(st, mk);
   if (m[mk] && !(m[mk].gruende || []).length) delete m[mk];
-  merkeRueckmeldung(st, mk); save(true); strangFreigabePruefen(st);
+  merkeRueckmeldung(st, mk); save(true); eingabeGesichert("Die Wertung"); strangFreigabePruefen(st);
   const [zid, ix] = String(mk).split("#"), e = einheit(st, zid, ix == null ? -1 : +ix);
   HOLO.trifft = neu.includes(g) ? { key: mk, text: trifftText(g, e) } : null;
   if (e && e.neu){ if (neu.length) redSignal(e, "ungesehen", 0); manSignal(e, "unpassend", neu.includes("falsch") ? -0.5 : 0); experimentAbgleich(st, e); }
@@ -9543,6 +9617,7 @@ function bewertungAbgleich(st){
 }
 // Ein Signal je Teil: −0,5, sobald mindestens ein Grund gewählt ist; ohne Grund entfernt. Alte Abzüge werden aufgehoben.
 function holoNegSignal(st, key){
+  if (!T) return;   // 16.12.2026: ohne Turnier (App) zählt nur die lokale Wertung
   const [zid, ix] = String(key).split("#"), e = einheit(st, zid, ix == null ? -1 : +ix), m = (st.holoMaengel || {})[key];
   if (!e || !e.zuege.length) return;
   const zl = e.zuege;
@@ -9747,11 +9822,11 @@ function mobSeitenBau(){
     b.onclick = async ev => {
       ev.stopPropagation();
       const x = alle.find(y => y.art === b.dataset.art && y.id === b.dataset.id); if (!x) return;
-      if (WP && WP.an){ wpHinweis("⏸ Wertungspause ist an · über ◎ Ziele abschalten"); return; }
-      if (!T || chatOhneWertung()){ await chatWertungEinschalten(); if (!T || chatOhneWertung()) return; }
+      if (WP && WP.an){ rotMeldung("Nicht gewertet: ⏸ Wertungspause ist an · über ◎ Ziele abschalten"); return; }
+      if (!window.HOER && (!T || chatOhneWertung())){ await chatWertungEinschalten(); if (!T || chatOhneWertung()) return; }   // 16.12.2026: in der App wird ohne Turnier lokal gewertet und an die VM gesendet
       const s2 = curStrand(), e2 = s2 === st ? einheitJetzt(st) : null;
-      if (!e2 || e2.key !== k){ MOB.seitenSig = ""; mobSeiten(); return; }   // Szene ist inzwischen weiter: nichts werten, neu aufbauen
-      if (wertungZu(st, k)){ wpHinweis("Diese Szene lief in der Wertungspause und bleibt ohne Wertung · ab der nächsten Szene geht es"); MOB.seitenSig = ""; mobSeiten(); return; }
+      if (!e2 || e2.key !== k){ rotMeldung("Nicht gewertet: Die Szene war beim Tippen schon vorbei · bitte die laufende Szene noch einmal werten"); MOB.seitenSig = ""; mobSeiten(); return; }   // Szene ist inzwischen weiter: nichts werten, neu aufbauen
+      if (wertungZu(st, k)){ rotMeldung("Nicht gewertet: Diese Szene lief in der Wertungspause und bleibt ohne Wertung · ab der nächsten Szene geht es"); MOB.seitenSig = ""; mobSeiten(); return; }
       if (x.art === "plus") plusUmschalten(st, e2, x.id); else if (x.art === "hg") mangelUmschalten(st, k, x.id); else verpasstUmschalten(st, k);
       try { navigator.vibrate && navigator.vibrate(12); } catch(err){}
       mobSeitenHinweis((x.an ? "Zurückgenommen: " : "Gewertet: ") + (x.voll || x.name) + (x.an ? "" : " " + x.pkt) + (e2.idx >= 0 ? " · Szene " + (e2.idx + 1) : "") + wertMinHinweis(st));
@@ -9797,11 +9872,11 @@ async function wertWischEnde(w){
   const liste = w.seite === "neg" ? ww.links : ww.rechts, x = w.idx >= 0 ? liste[w.idx] : null;
   if (!x){ mobSeitenHinweis("Nicht gewertet"); return; }
   const st = ww.st, k = ww.k;
-  if (WP && WP.an){ wpHinweis("⏸ Wertungspause ist an · über ◎ Ziele abschalten"); return; }
-  if (!T || chatOhneWertung()){ await chatWertungEinschalten(); if (!T || chatOhneWertung()) return; }
+  if (WP && WP.an){ rotMeldung("Nicht gewertet: ⏸ Wertungspause ist an · über ◎ Ziele abschalten"); return; }
+  if (!window.HOER && (!T || chatOhneWertung())){ await chatWertungEinschalten(); if (!T || chatOhneWertung()) return; }   // 16.12.2026: in der App wird ohne Turnier lokal gewertet und an die VM gesendet
   const s2 = curStrand(), e2 = s2 === st ? einheitJetzt(st) : null;
-  if (!e2 || e2.key !== k){ mobSeitenHinweis("Die Szene ist inzwischen weiter · nichts gewertet, bitte noch einmal wischen"); return; }
-  if (wertungZu(st, k)){ wpHinweis("Diese Szene lief in der Wertungspause und bleibt ohne Wertung · ab der nächsten Szene geht es"); return; }
+  if (!e2 || e2.key !== k){ rotMeldung("Nicht gewertet: Die Szene ist inzwischen weiter · bitte noch einmal wischen"); return; }
+  if (wertungZu(st, k)){ rotMeldung("Nicht gewertet: Diese Szene lief in der Wertungspause und bleibt ohne Wertung · ab der nächsten Szene geht es"); return; }
   if (x.art === "plus") plusUmschalten(st, e2, x.id); else if (x.art === "hg") mangelUmschalten(st, k, x.id); else verpasstUmschalten(st, k);
   try { navigator.vibrate && navigator.vibrate(12); } catch(err){ /* ohne Vibration */ }
   mobSeitenHinweis((x.an ? "Zurückgenommen: " : "Gewertet: ") + (x.voll || x.name) + (x.an ? "" : " " + x.pkt) + (e2.idx >= 0 ? " · Szene " + (e2.idx + 1) : "") + wertMinHinweis(st));
@@ -13395,6 +13470,7 @@ if (window.HOER){
   HOER.aendert(() => { try { if (!VIEW.sid) chatAnzeigen(); } catch(e){ /* Anzeige folgt */ } });
   HOER.setzeBlattZusatz(() => `<p><button type="button" onclick="vmWertungenDatei()">📄 Wartende Wertungen als Datei sichern</button></p>`);
   HOER.setzeToast(t => chatToast(t));
+  try { HOER.setzeRot && HOER.setzeRot(t => rotMeldung(t)); } catch(e){ /* ältere Hülle */ }   // 16.12.2026: Ablehnungen der VM rot
   document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "hidden") try { for (const k of Object.keys(CHAT.fehler || {})) delete CHAT.fehler[k]; } catch(e){} });   // im Vordergrund sofort neu versuchen
   const pillSetzen = () => { try { HOER.pill(".mast-r"); const u = document.getElementById("mastSub"); if (u) u.textContent = "Fertige Stränge hören – auch ohne Netz"; } catch(e){} };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", pillSetzen); else pillSetzen();
@@ -13496,6 +13572,76 @@ zeigeTokens();
   if (T) TURNIER_NACH();
   if (VIEW.sid){ renderPlayer(); const st = curStrand(); if (st && P.playing) ensureGen(st); }
 })();
+/* ---------- Selbsttest (16.12.2026, Wertungs-Reparatur G) ----------
+   Läuft nur, wenn hoer-konfig.js selbsttest: true setzt (nur im Test-Bau für den Simulator und im Browser-Test, nie in TestFlight).
+   Phase „werten“ (erster Start): wartet, bis der erfundene Strang SELBSTTEST-1 von der Probe-VM geholt ist, öffnet ihn und wertet
+   vier Szenen über die echten Bedienwege (quer: Wischen nach oben, hochkant: Seitenknopf), wartet, bis die vier Szenen-Wertungen im
+   Ausgang liegen und, wenn eine VM erreichbar ist, von ihr bestätigt sind. Phase „pruefen“ (nächster Start, nachdem die App beendet
+   wurde): Wertungen und Hörstand müssen noch da sein, Speichern muss gehen, keine rote Meldung. Ergebnis: Datei der App
+   „selbsttest:ergebnis“ (HOER.speicher) und window.SELBSTTEST_ERGEBNIS; jede Zeile auch im Geräteprotokoll mit [selbsttest]. */
+async function selbsttest(){
+  const SID = "SELBSTTEST-1", E = { am: Date.now(), schritte: [], fehler: [], ok: false };
+  const log = t => { E.schritte.push(t); try { console.log("[selbsttest] " + t); } catch(x){ /* nur Protokoll */ } };
+  window.addEventListener("error", ev => E.fehler.push(String(ev.message || ev)));
+  window.addEventListener("unhandledrejection", ev => E.fehler.push("Promise: " + String((ev.reason && ev.reason.message) || ev.reason)));
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const warte = async (f, ms, was) => { const t0 = Date.now(); while (Date.now() - t0 < ms){ try { const v = await f(); if (v) return v; } catch(x){ /* weiter warten */ } await pause(400); } throw new Error("Zeitüberschreitung: " + was); };
+  const bestaetigt = new Set(); HOER.ausgang.beiBestaetigung(e => { if (e && e.art === "wertung") bestaetigt.add(e.pfad); });
+  const vorher = await HOER.speicher.lies("selbsttest:ergebnis");
+  E.phase = vorher && vorher.phase === "werten" && vorher.ok ? "pruefen" : "werten";
+  const vmSoll = !!(HOER_KONFIG && HOER_KONFIG.selbsttestVm);
+  const ende = async () => {
+    E.rot = (window.ROT_MELDUNGEN || []).map(x => x.text); E.storageOk = storageOk; E.speicherArt = HOER.speicher.art();
+    E.datei = { app: !!DATEI_FS, ok: dateiOk, fehler: dateiFehler }; E.idb = { offen: !!IDB, ok: idbOk }; E.ls = lsOk;
+    E.speicherHinweis = /erlaubt der App kein Speichern|nicht lesbar/.test(document.body ? document.body.innerText : "");
+    if (E.ok && (E.speicherHinweis || E.rot.length)){ E.ok = false; E.grund = E.speicherHinweis ? "Hinweis „kein Speichern“ sichtbar" : "Rote Meldung: " + E.rot[0]; }
+    E.fertig = Date.now(); window.SELBSTTEST_ERGEBNIS = E;
+    try { await HOER.speicher.schreib("selbsttest:ergebnis", E); } catch(x){ E.fehler.push("Ergebnis nicht geschrieben: " + x); }
+    log("ENDE " + JSON.stringify({ phase: E.phase, ok: E.ok, grund: E.grund || "" }));
+  };
+  try {
+    log("Phase " + E.phase + " · Speicher " + HOER.speicher.art() + " · storageOk " + storageOk);
+    if (E.phase === "werten"){
+      await warte(() => S.straenge[SID] && S.straenge[SID].teile, 240000, "Strang SELBSTTEST-1 von der VM geholt");
+      log("Strang geholt");
+      const st = S.straenge[SID], zid = Object.keys(st.teile)[0], p = st.teile[zid];
+      openStrand(SID);
+      await warte(() => HOLO.el && HOLO.el.querySelector("#holoBuehne") && HOLO.el.querySelector("#holoBuehne").clientHeight, 30000, "Bühne offen");
+      for (let i = 0; i < 4; i++){
+        st.pos = { ziel: zid, satz: p.holo.szenen[i].von }; st.fertig = false; save(true);
+        MOB.seitenSig = ""; mobSeiten(); await pause(200);
+        const bu = HOLO.el.querySelector("#holoBuehne"), r = bu.getBoundingClientRect();
+        if (MOB.wertWisch){   // quer: Wischen nach oben wertet die erste positive Wertung
+          const x = r.left + r.width / 2, y = r.top + r.height * 0.7, opt = { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true };
+          bu.dispatchEvent(new PointerEvent("pointerdown", Object.assign({ clientX: x, clientY: y }, opt)));
+          for (const dy of [10, 30, WW_START + 12]) { bu.dispatchEvent(new PointerEvent("pointermove", Object.assign({ clientX: x, clientY: y - dy }, opt))); await pause(60); }
+          bu.dispatchEvent(new PointerEvent("pointerup", Object.assign({ clientX: x, clientY: y - WW_START - 12 }, opt)));
+          log("Szene " + (i + 1) + ": gewischt");
+        } else {   // hochkant: Seitenknopf der ersten positiven Wertung
+          const b = await warte(() => HOLO.el.querySelector("#mobSeiteR button"), 5000, "Wertungsknopf Szene " + (i + 1));
+          b.click(); log("Szene " + (i + 1) + ": Knopf " + (b.dataset.id || ""));
+        }
+        await warte(() => strangWertungen(st) >= i + 1, 8000, "Wertung " + (i + 1) + " im Strang");
+      }
+      E.gewertet = strangWertungen(st); E.pos = st.pos;
+      await warte(async () => (await HOER.ausgang.liste()).filter(e => e.art === "wertung").length + bestaetigt.size >= 4, 30000, "4 Szenen-Wertungen im Ausgang");
+      E.ausgang = (await HOER.ausgang.liste()).filter(e => e.art === "wertung").map(e => e.pfad);
+      log("Ausgang: " + (E.ausgang.length + bestaetigt.size) + " Szenen-Wertungen");
+      if (vmSoll){ HOER.takt(true); await warte(() => bestaetigt.size >= 4, 90000, "4 Szenen-Wertungen von der VM bestätigt"); }
+      E.bestaetigt = [...bestaetigt];
+      E.ok = E.gewertet >= 4 && storageOk && !E.fehler.length;
+      if (!E.ok) E.grund = !storageOk ? "Speichern geht nicht" : E.fehler.length ? "Skriptfehler" : "zu wenige Wertungen";
+      save(true); await pause(2500);   // Stand und Datei sicher geschrieben, bevor die App beendet wird
+    } else {
+      const st = S.straenge[SID];
+      E.gewertet = st ? strangWertungen(st) : 0; E.pos = st && st.pos; E.vorherPos = vorher.pos;
+      E.ok = !!st && E.gewertet >= 4 && !!st.pos && JSON.stringify(st.pos) === JSON.stringify(vorher.pos) && storageOk && !E.fehler.length;
+      if (!E.ok) E.grund = !st ? "Strang nach dem Neustart weg" : E.gewertet < 4 ? "Wertungen nach dem Neustart weg (" + E.gewertet + ")" : !storageOk ? "Speichern geht nicht" : E.fehler.length ? "Skriptfehler" : "Hörstand nach dem Neustart anders";
+    }
+  } catch(e){ E.ok = false; E.grund = String((e && e.message) || e); }
+  await ende();
+}
+if (window.HOER && window.HOER_KONFIG && HOER_KONFIG.selbsttest) setTimeout(() => { selbsttest().catch(e => console.log("[selbsttest] ENDE " + JSON.stringify({ ok: false, grund: String(e) }))); }, 1500);
 })();
 </script>
 

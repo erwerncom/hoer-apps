@@ -101,6 +101,21 @@ jobs:
           grep -E "PRODUCT_BUNDLE_IDENTIFIER|MARKETING_VERSION|CURRENT_PROJECT_VERSION" $PBX | sort -u
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :ITSAppUsesNonExemptEncryption" $P
 
+      # 16.12.2026 (Wertungs-Reparatur G, Pflicht): Vor jedem Vorleser-Build läuft der Selbsttest im iPhone-Simulator gegen eine
+      # Probe-VM: Strang holen, 4 Szenen werten, App beenden und neu starten, Wertungen und Hörstand noch da, Wertungen in der
+      # Warteschlange der Probe-VM. Scheitert er, bricht der Lauf hier ab und es entsteht kein TestFlight-Build.
+      - name: Selbsttest im Simulator (Pflicht, sonst kein Build)
+        if: matrix.app == 'vorleser'
+        run: bash werkzeug/vorleser-selbsttest/simulator-selbsttest.sh
+
+      - name: Selbsttest ablegen
+        if: always() && matrix.app == 'vorleser'
+        uses: actions/upload-artifact@v4
+        with:
+          name: selbsttest-vorleser
+          path: selbsttest/
+          if-no-files-found: ignore
+
       - name: Schlüssel ablegen
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

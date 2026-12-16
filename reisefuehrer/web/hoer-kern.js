@@ -144,7 +144,8 @@
     },
     async _pruefen() {
       VM.geprueft = jetzt();
-      try { const r = await VM.anfrage("GET", "status"); VM.erreichbar = !!(r && r.ok); VM.fehler = VM.erreichbar ? "" : "VM meldet keinen Dienst"; }
+      let r = null;   // 16.12.2026: r stand nur im try-Block; bei erreichbarer VM brach die Prüfung unten mit „r is not defined“ ab
+      try { r = await VM.anfrage("GET", "status"); VM.erreichbar = !!(r && r.ok); VM.fehler = VM.erreichbar ? "" : "VM meldet keinen Dienst"; }
       catch (e) { VM.erreichbar = false; VM.fehler = String((e && e.message) || e).slice(0, 120); }
       if (VM.erreichbar) { VM.zuletztErreicht = jetzt(); try { await SPEICHER.schreib("meta:vmZuletzt", VM.zuletztErreicht); } catch (e) {} }
       if (VM.erreichbar && r && "abgleich" in r) { VM.abgleich = +r.abgleich || 0; VM.abgleichErgebnis = String(r.ergebnis || ""); VM.abgleichNotiz = String(r.notiz || ""); try { await SPEICHER.schreib("meta:vmAbgleich", { am: VM.abgleich, ergebnis: VM.abgleichErgebnis, notiz: VM.abgleichNotiz }); } catch (e) {} }
@@ -154,6 +155,15 @@
   };
   SPEICHER.lies("meta:vmZuletzt").then((v) => { if (v) VM.zuletztErreicht = v; });
   SPEICHER.lies("meta:vmAbgleich").then((v) => { if (v && !VM.abgleich) { VM.abgleich = +v.am || 0; VM.abgleichErgebnis = v.ergebnis || ""; VM.abgleichNotiz = v.notiz || ""; } });
+
+  /* Nie still verwerfen (16.12.2026): lehnt die VM einen Eintrag ab, meldet die App das deutlich (rote Meldung der App, sonst lange Einblendung);
+     der Eintrag bleibt im Gerät und wird später erneut versucht, bis er gesendet oder bewusst verworfen ist. */
+  let rotFn = null;
+  function abgelehntMelden(e) {
+    const t = "Die VM hat „" + zeileVon(e) + "“ abgelehnt (" + String(e.fehler || "ohne Grund").slice(0, 100) + "). Es bleibt im Gerät; neuer Versuch in 10 Minuten.";
+    try { if (rotFn) return rotFn(t); } catch (x) {}
+    try { toast("⚠ " + t, 15000); } catch (x) {}
+  }
 
   /* ---------------- Warteschlange (je Pfad nur der neueste Wunsch) ---------------- */
   const AUSGANG = (() => {
@@ -191,10 +201,10 @@
             try { r = await VM.anfrage("POST", e.app + "/db/" + e.pfad.split("/").map(encodeURIComponent).join("/"), { op: e.op, data: e.data, am: e.am, id: e.id }); }
             catch (err) {
               e.versuche = (e.versuche || 0) + 1; e.fehler = String((err && err.message) || err).slice(0, 120);
-              if (err && err.status >= 400 && err.status < 500) { e.abgelehnt = jetzt(); await sichern(); continue; }
+              if (err && err.status >= 400 && err.status < 500) { if (!e.abgelehnt) abgelehntMelden(e); e.abgelehnt = jetzt(); await sichern(); continue; }
               await sichern(); VM.erreichbar = false; break;   // Netz, Zeitgrenze, 5xx: später alles erneut
             }
-            if (!(r && r.ok)) { e.versuche = (e.versuche || 0) + 1; e.fehler = (r && r.fehler) || "keine Bestätigung"; e.abgelehnt = jetzt(); await sichern(); continue; }
+            if (!(r && r.ok)) { e.versuche = (e.versuche || 0) + 1; e.fehler = (r && r.fehler) || "keine Bestätigung"; if (!e.abgelehnt) abgelehntMelden(e); e.abgelehnt = jetzt(); await sichern(); continue; }
             const key = e.app + "|" + e.pfad;
             if (liste[key] && liste[key].am === e.am) { delete liste[key]; await sichern(); if (e.art !== "db" && e.art !== "abgleich") gesendet++; }   // erst nach Bestätigung löschen; ein neuerer Wunsch bleibt
             bestaetigt.forEach((f) => { try { f(e, r); } catch (x) {} });
@@ -372,6 +382,6 @@
   window.HOER = {
     konfig: K, nativ, speicher: SPEICHER, db: (ns) => lokalDb(ns || "lokal"), vmDb, vm: VM, ausgang: AUSGANG,
     takt, beiVerbindung: (f) => beiVerbindung.push(f), aendert: (f) => lauscher.add(f), melden,
-    pill, blatt, toast, vor, esc, warten, setzeToast: (f) => { toastFn = f; }, setzeBlattZusatz: (f) => { extraZeilen = f; }
+    pill, blatt, toast, vor, esc, warten, setzeToast: (f) => { toastFn = f; }, setzeRot: (f) => { rotFn = f; }, setzeBlattZusatz: (f) => { extraZeilen = f; }
   };
 })();
