@@ -13710,7 +13710,7 @@ async function selbsttest(){
       if (!IDB) throw new Error("IndexedDB für die Saat nicht offen");
       await idbTx("stand", "readwrite", os => os.put(saat, KEY));
       localStorage.setItem(KEY, saat);
-      localStorage.setItem(KEY_IDS, JSON.stringify({ ids: [st.id], weg: {}, am: alt }));   // Strangliste passend zum alten Stand, wie auf dem Gerät vor dem Update
+      if (!DATEI_FS) localStorage.setItem(KEY_IDS, JSON.stringify({ ids: [st.id], weg: {}, am: alt }));   // ohne App-Datei lädt der alte Stand: Strangliste passend dazu, wie auf dem Gerät vor dem Update; in der App gewinnt die neuere Datei, ihre Liste bleibt
       try { localStorage.removeItem(RETTUNG_LS); } catch(x){ /* Marke */ }
       if (DATEI_FS) try { await DATEI_FS.deleteFile({ path: RETTUNG_ORDNER + "/fertig.json", directory: "DATA" }); } catch(x){ /* gab es nicht */ }
       E.saat = { idb: (await idbTx("stand", "readonly", os => os.get(KEY))) === saat, ls: localStorage.getItem(KEY) === saat, marke: await rettungStatus() };
