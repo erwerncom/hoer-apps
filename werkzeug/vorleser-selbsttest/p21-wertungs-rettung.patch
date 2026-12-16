@@ -1,0 +1,236 @@
+diff --git a/vorleser/web/index.html b/vorleser/web/index.html
+index 40fcc7d..ea87c25 100644
+--- a/vorleser/web/index.html
++++ b/vorleser/web/index.html
+@@ -4519,8 +4519,62 @@ function dateiStand(txt){
+   })().then(() => { dateiOk = true; dateiFehler = ""; }, e => { dateiOk = false; dateiFehler = String((e && (e.message || e.errorMessage)) || e).slice(0, 160); speicherFehlerZeigen("Der Stand ließ sich nicht als Datei im iPhone sichern (" + dateiFehler + ")."); })
+     .then(() => { dateiLaeuft = false; const vorher = storageOk; storageOk = (!!IDB && idbOk) || lsOk || dateiOk; if (vorher !== storageOk) try { if (!VIEW.sid) renderList(); } catch(e){} if (dateiWartet) dateiStand(dateiWartet); });
+ }
++/* Rettung der Wertungen von gestern (16.12.2026, Wertungs-Reparatur I; Wunsch des Nutzers: „Versuche einen Weg zu finden, die
++   Bewertungen von gestern zu retten“). Wertungen über die Leiste am Szenenende (Hochformat) liefen auch ohne Turnier in den Stand
++   und wurden gespeichert, sofern der Speicher in dem Moment ging. Beim ersten Start dieser Fassung (einmal je Gerät; Marke als Datei
++   und in localStorage) liest die App den Stand aus IndexedDB OHNE Frist (sie wartet, bis gelesen ist, und gibt nur bei einem echten
++   Fehler auf) und aus localStorage, legt beide Rohstände unverändert als eigene Sicherung ab (IndexedDB, Schlüssel
++   „erzaehler-vorleser-v1-rettung-20261216-idb/-ls“, und Dateien unter hoer/vorleser/rettung/20261216/) und schützt beide, bis
++   die Rettung fertig ist: Bis dahin schreibt speichernJetzt den Stand nur in die Datei der App (RETTUNG_SCHUTZ). Beim Laden gilt wie
++   immer der jüngere Stand (_am). Danach schickt rettungSenden jede Szenen-Wertung aller Stränge (auch Stränge unter 4 Wertungen,
++   ohne Turnier und ohne Passphrase) als szenen_wertung mit gerettet: true und dem Zeitpunkt der Wertung (ca) über HOER.ausgang an
++   die VM, meldet das Ergebnis als einstellungen/rettung-20261216 und zeigt es groß an. Der Ausgang wird nie geleert. */
++const RETTUNG_ID = "20261216", RETTUNG_ORDNER = "hoer/vorleser/rettung/" + RETTUNG_ID, RETTUNG_LS = KEY + "-rettung-" + RETTUNG_ID;
++let RETTUNG = null, RETTUNG_SCHUTZ = false;
++async function rettungStatus(){
++  try { const v = localStorage.getItem(RETTUNG_LS); if (v === "fertig") return "fertig"; } catch(e){ /* weiter mit der Datei */ }
++  if (DATEI_FS) try { await DATEI_FS.readFile({ path: RETTUNG_ORDNER + "/fertig.json", directory: "DATA", encoding: "utf8" }); return "fertig"; } catch(e){ /* noch nicht */ }
++  return "";
++}
++async function rettungMarke(info){
++  try { localStorage.setItem(RETTUNG_LS, "fertig"); } catch(e){ /* die Datei genügt */ }
++  if (DATEI_FS) try { await DATEI_FS.writeFile({ path: RETTUNG_ORDNER + "/fertig.json", directory: "DATA", encoding: "utf8", data: JSON.stringify(info || { am: Date.now() }), recursive: true }); } catch(e){ /* dann läuft die Rettung beim nächsten Start noch einmal; die VM nimmt Wiederholungen ohne Änderung an */ }
++}
++function rettungHinweis(text, rot){   // groß, bleibt stehen, bis er angetippt wird
++  try {
++    const wurzel = document.body || document.documentElement; if (!wurzel) return null;
++    const m = document.createElement("button"); m.type = "button"; m.className = "rettung-hinweis";
++    m.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483601;width:min(520px,calc(100vw - 32px));padding:22px 20px;border-radius:16px;border:2px solid #fff;font:700 20px/1.4 system-ui,-apple-system,sans-serif;text-align:center;color:#fff;box-shadow:0 8px 40px rgba(0,0,0,.6);cursor:pointer;background:" + (rot ? "#B3261E" : "#1E5E3A");
++    m.textContent = text; const z = document.createElement("div"); z.style.cssText = "font-weight:400;font-size:14px;margin-top:10px;opacity:.9"; z.textContent = "Tippen schließt"; m.appendChild(z);
++    m.onclick = ev => { ev.stopPropagation(); ev.preventDefault(); m.remove(); };
++    wurzel.appendChild(m); return m;
++  } catch(e){ return null; }
++}
++async function rettungLesen(){
++  const R = { lsRoh: null, idbRoh: null, idbGelesen: false, idbFehler: "", lsFehler: "", gesichert: [], am: Date.now() };
++  try { R.lsRoh = localStorage.getItem(KEY); } catch(e){ R.lsFehler = String((e && e.message) || e).slice(0, 160); }
++  let h = null; const hT = setTimeout(() => { h = rettungHinweis("Gespeicherte Wertungen werden gesucht …"); }, 1500);
++  const d = await idbOeffnen();   // ohne Frist: warten, bis IndexedDB offen ist oder einen echten Fehler meldet
++  if (d){
++    IDB = d; idbOk = true;
++    try { IDB.onversionchange = () => { try { IDB.close(); } catch(e){} IDB = null; }; } catch(e){}
++    try { R.idbRoh = await idbTx("stand", "readonly", os => os.get(KEY)); R.idbGelesen = true; }
++    catch(e){ R.idbFehler = String((e && e.message) || e).slice(0, 160); }
++  } else R.idbFehler = "IndexedDB ließ sich nicht öffnen";
++  for (const [n, roh] of [["idb", R.idbRoh], ["ls", R.lsRoh]]){
++    if (typeof roh !== "string" || !roh) continue;
++    if (DATEI_FS) try { await DATEI_FS.writeFile({ path: RETTUNG_ORDNER + "/" + n + "-stand.json", directory: "DATA", encoding: "utf8", data: roh, recursive: true }); R.gesichert.push(n + "-datei"); } catch(e){ /* unten die zweite Sicherung */ }
++    if (IDB) try { await idbTx("stand", "readwrite", os => os.put(roh, RETTUNG_LS + "-" + n)); R.gesichert.push(n + "-idb"); } catch(e){ /* die Datei genügt */ }
++  }
++  const lies = t => { try { const x = typeof t === "string" ? JSON.parse(t) : null; return x && typeof x === "object" && !x._idb ? x : null; } catch(e){ return null; } };
++  R.idbStand = lies(R.idbRoh); R.lsStand = lies(R.lsRoh);
++  clearTimeout(hT); if (h) try { h.remove(); } catch(e){}
++  try { console.log("[vorleser-rettung] gelesen: IndexedDB " + (R.idbGelesen ? (R.idbStand ? "Stand" : "leer") : "Fehler (" + R.idbFehler + ")") + " · localStorage " + (R.lsStand ? "Stand" : R.lsRoh ? "Marke" : "leer") + " · gesichert " + (R.gesichert.join(", ") || "nichts")); } catch(e){ /* nur Protokoll */ }
++  return R;
++}
++if (window.HOER && !(await rettungStatus())){ RETTUNG_SCHUTZ = true; RETTUNG = await rettungLesen(); }
+ const SPEICHER_T0 = Date.now();
+-const VORLADEN = await idbVorladen(), LS_STAND = loadState(), DATEI_STAND = await dateiStandLesen();
++const VORLADEN = RETTUNG && RETTUNG.idbGelesen ? { stand: RETTUNG.idbStand } : await idbVorladen(), LS_STAND = loadState(), DATEI_STAND = await dateiStandLesen();
+ const amVon = x => +(x && x._am) || 0;
+ try { console.log("[vorleser-speicher] idb " + (VORLADEN.fehlt ? "fehlt" : "ok") + " · localStorage " + (LS_STAND ? (LS_STAND._idb ? "Marke" : "Stand") : "leer") + " · Datei " + (DATEI_FS ? (DATEI_STAND ? "Stand" : "leer" + (dateiFehler ? " (" + dateiFehler + ")" : "")) : "ohne App") + " · " + (Date.now() - SPEICHER_T0) + " ms"); } catch(e){ /* nur Protokoll */ }
+ let S;
+@@ -4578,8 +4632,9 @@ function speichernJetzt(){
+   if (VERALTET){ VERALTET = 0; try { if (!VIEW.sid) renderList(); } catch(e){} }
+   let txt; try { S._am = Date.now(); txt = JSON.stringify(S); } catch(e){ return; }
+   try { localStorage.setItem(KEY_EINST, JSON.stringify({ buehne: S.buehne === true, engine: S.engine, am: S._am })); } catch(e){ /* Sicherung ist eine Zugabe */ }
+-  if (IDB) idbStand(txt);
+   if (DATEI_FS) dateiStand(txt);   // 16.12.2026: in der App immer auch als Datei
++  if (RETTUNG_SCHUTZ){ storageOk = !!DATEI_FS && (dateiOk || dateiLaeuft); return; }   // Rettung läuft: IndexedDB und localStorage bleiben unberührt
++  if (IDB) idbStand(txt);
+   const marke = () => JSON.stringify({ _idb: true, _am: S._am });
+   const ganz = !IDB || txt.length < 1500000;
+   try { localStorage.setItem(KEY, ganz ? txt : marke()); lsOk = ganz; }
+@@ -7453,9 +7508,9 @@ const WERT_STAND = {}, WERT_TEIL = {};   // id → Prüfsumme der gesicherten Da
+ let WERT_FREMD = new Map(), wertTimer = 0, wertLaeuft = false, wertGeladen = false;
+ const wertKennung = t => "w" + spiegelHash(String(t));
+ const wertSt = x => ({ holoPlus: { x: { gruende: x.plus || [] } }, holoMaengel: { x: { gruende: x.neg || [] } }, holoVerpasst: { x: !!x.verpasst } });
+-function wertDaten(){
++function wertDaten(quelle, rettung){   // rettung (16.12.2026): alle Stränge eines geretteten Stands, auch unter 4 Wertungen, nur echte Wertungen
+   const aus = new Map(), teile = new Set(), zeit = new Map();   // zeit (14.12.2026): letzte Chip-Änderung je Szene, für das Einsortieren auf der VM
+-  for (const st of Object.values(S.straenge || {})) if (!strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
++  for (const st of Object.values((quelle || S).straenge || {})) if (rettung || !strangGehalten(st)) for (const [zid, p] of Object.entries(st.teile || {})){
+     if (!p || !p.holo || !Array.isArray(p.holo.szenen)) continue;
+     const teil = wertKennung(st.id + "|" + zid); teile.add(teil);
+     const kz = szenenKosten(p);   // 12.11.2026: Kosten je Szene (nur Zahlen) für Box-Plots auf anderen Geräten
+@@ -7465,6 +7520,7 @@ function wertDaten(){
+       const reg = (sz.zug && sz.zug.variante) || sz.vid || null, ges = szGesehen(p, sz), teuer = !!(st.holoTeuer || {})[k];   // gesehen: zählt auch unbewertet (mit 0) im Regie-Wert anderer Geräte
+       const pz = szPause(sz) && szSicht(p, sz);   // 19.11.2026: Wertungspause – nur für die Kosten anderer Geräte, nie als gesehen
+       if (!reg || (!plus.length && !neg.length && !vp && !neutral && !ges && !teuer && !pz)) return;
++      if (rettung && !plus.length && !neg.length && !vp && !neutral && !teuer) return;   // gerettet wird nur, was gewertet wurde
+       const wid = wertKennung(st.id + "|" + k), ca = chipZeit(st, k); if (ca) zeit.set(wid, ca);
+       aus.set(wid, { teil, reg, man: p.holo.modell === "manager" && p.holo.manZug ? p.holo.manZug.variante || null : null,
+         art: sz.art || null, zufall: !!sz.zufall, ...(sz.erprobt ? { erprobt: true } : {}), ...(sz.vertreter ? { vertreter: true } : {}), plus: plus.slice(), neg: neg.slice(), verpasst: vp, neutral, ...(ges ? { gesehen: true } : {}), ...(pz ? { pause: true } : {}), teilAm: p.holo.am || 0, ...(teuer ? { teuer: true } : {}), ...(fotoWirklichGezeigt(p, sz) ? { foto: true } : {}), ...(sz.foto && fotoHerkunft(sz.foto) === "gezeichnet" ? { gz: true } : {}), ...(sz.foto && (sz.foto.studio || (p.studioAlt && p.studioAlt.studio)) ? { studio: sz.foto.studio || p.studioAlt.studio } : {}), ...((fotoWirklichGezeigt(p, sz) || plus.some(istBildPlus) || neg.some(istBildNeg)) && p.holo.redZug && p.holo.redZug.variante ? { red: p.holo.redZug.variante } : {}), ...(kz[i] ? { kosten: kz[i].kosten, bs: kz[i].bs, gs: kz[i].gs, zk: kz[i].zk } : {}) });
+@@ -7492,6 +7548,39 @@ async function wertLaden(){
+     setTimeout(() => { if (!wertGeladen) wertLaden(); }, 30000);
+   }
+ }
++// Rettung (16.12.2026, Wertungs-Reparatur I): siehe Kommentar bei RETTUNG_ID
++async function rettungSenden(){
++  if (!RETTUNG || !window.HOER) return;
++  const R = RETTUNG, alle = new Map(), straenge = new Set(); let fehler = 0;
++  for (const quelle of [R.idbStand, R.lsStand]){
++    if (!quelle || !quelle.straenge) continue;
++    for (const st of Object.values(quelle.straenge)){
++      if (!st || !st.id) continue;
++      try {
++        const { aus, zeit } = wertDaten({ straenge: { [st.id]: st } }, true);
++        for (const [id, d] of aus){
++          const ca = zeit.get(id) || 0, alt = alle.get(id);
++          if (!alt || ca > alt.ca){ alle.set(id, { d, ca, st: st.id }); }
++        }
++      } catch(e){ fehler++; }
++    }
++  }
++  for (const x of alle.values()) straenge.add(x.st);
++  const n = alle.size, m = straenge.size; let gelegt = 0;
++  for (const [id, x] of alle){
++    try { await HOER.ausgang.add("vorleser", WERT_SAMMLUNG + "/" + id, "set", Object.assign({}, x.d, { h: spiegelHash(JSON.stringify(x.d)), am: Date.now(), gerettet: true, rettung: RETTUNG_ID }, x.ca ? { ca: x.ca } : {})); gelegt++; }
++    catch(e){ fehler++; }
++  }
++  const bericht = { n, m, gelegt, fehler, am: Date.now(), idb: R.idbGelesen ? (R.idbStand ? "stand" : "leer") : "fehler: " + R.idbFehler, ls: R.lsStand ? "stand" : R.lsRoh ? "marke" : "leer", gesichert: R.gesichert };
++  try { await HOER.ausgang.add("vorleser", "einstellungen/rettung-" + RETTUNG_ID, "set", bericht); } catch(e){ fehler++; }
++  window.RETTUNG_ERGEBNIS = Object.assign({ pfade: [...alle.keys()].map(id => WERT_SAMMLUNG + "/" + id) }, bericht);   // Pfade nur für den Selbsttest, nicht an die VM
++  try { console.log("[vorleser-rettung] " + JSON.stringify(bericht)); } catch(e){ /* nur Protokoll */ }
++  if (fehler || !R.idbGelesen) rotMeldung("Rettung der Wertungen: " + (R.idbGelesen ? "" : "der alte Stand in IndexedDB war nicht lesbar (" + R.idbFehler + "); ") + (fehler ? fehler + " Wertungen ließen sich nicht in den Ausgang legen; " : "") + "die Rohdaten sind im iPhone gesichert.");
++  rettungHinweis(n ? n + (n === 1 ? " Wertung" : " Wertungen") + " aus " + m + (m === 1 ? " Strang" : " Strängen") + " gerettet und an die VM geschickt" : "Keine gespeicherten Wertungen gefunden", false);
++  if (gelegt === n) await rettungMarke(bericht);
++  RETTUNG_SCHUTZ = false; save(true);
++  try { HOER.ausgang.senden(); } catch(e){ /* nächster Takt */ }
++}
+ async function wertSichern(){
+   if (!ARENA_DB || wertLaeuft || !wertGeladen) return; wertLaeuft = true;
+   try {
+@@ -13515,6 +13604,7 @@ zeigeTokens();
+   SAMPLE = roh ? zaehlend(roh, "text") : null;
+   SAMPLE_BILD = roh ? zaehlend(roh, "bild") : null;
+   ARENA_DB = db || null;   // 15.11.2026: kein Spiegel für die Arena mehr
++  try { await rettungSenden(); } catch(e){ rotMeldung("Rettung der Wertungen scheiterte (" + String((e && e.message) || e).slice(0, 120) + "); die Rohdaten sind im iPhone gesichert."); }   // 16.12.2026, Wertungs-Reparatur I
+   if (ARENA_DB) try { duoStart(); } catch(e){ /* der Doppelbetrieb ist eine Zugabe */ }
+   if (ARENA_DB) wertLaden();
+   if (ARENA_DB) kostResetLaden();
+@@ -13577,7 +13667,11 @@ zeigeTokens();
+    Phase „werten“ (erster Start): wartet, bis der erfundene Strang SELBSTTEST-1 von der Probe-VM geholt ist, öffnet ihn und wertet
+    vier Szenen über die echten Bedienwege (quer: Wischen nach oben, hochkant: Seitenknopf), wartet, bis die vier Szenen-Wertungen im
+    Ausgang liegen und, wenn eine VM erreichbar ist, von ihr bestätigt sind. Phase „pruefen“ (nächster Start, nachdem die App beendet
+-   wurde): Wertungen und Hörstand müssen noch da sein, Speichern muss gehen, keine rote Meldung. Ergebnis: Datei der App
++   wurde): Wertungen und Hörstand müssen noch da sein, Speichern muss gehen, keine rote Meldung. Mit selbsttestRettung (16.12.2026,
++   Wertungs-Reparatur I) vorweg Phase „saat“: legt einen alten Stand mit 4 Wertungen (Plus, Mangel, Verpasst, Neutral) in einem Strang
++   unter 4 Wertungen in IndexedDB und localStorage und löscht die Rettungs-Marke; beim nächsten Start muss die Rettung genau diese
++   4 Wertungen aus 1 Strang finden und in den Ausgang legen (Phase „werten“ prüft das), danach darf sie nicht noch einmal laufen
++   (Phase „pruefen“). Ergebnis: Datei der App
+    „selbsttest:ergebnis“ (HOER.speicher) und window.SELBSTTEST_ERGEBNIS; jede Zeile auch im Geräteprotokoll mit [selbsttest]. */
+ async function selbsttest(){
+   const SID = "SELBSTTEST-1", E = { am: Date.now(), schritte: [], fehler: [], ok: false };
+@@ -13586,9 +13680,12 @@ async function selbsttest(){
+   window.addEventListener("unhandledrejection", ev => E.fehler.push("Promise: " + String((ev.reason && ev.reason.message) || ev.reason)));
+   const pause = ms => new Promise(r => setTimeout(r, ms));
+   const warte = async (f, ms, was) => { const t0 = Date.now(); while (Date.now() - t0 < ms){ try { const v = await f(); if (v) return v; } catch(x){ /* weiter warten */ } await pause(400); } throw new Error("Zeitüberschreitung: " + was); };
+-  const bestaetigt = new Set(); HOER.ausgang.beiBestaetigung(e => { if (e && e.art === "wertung") bestaetigt.add(e.pfad); });
++  const gerettet = pf => !!(window.RETTUNG_ERGEBNIS && (window.RETTUNG_ERGEBNIS.pfade || []).includes(pf));
++  const alleBest = new Set(), bestaetigt = { get size(){ return [...alleBest].filter(pf => !gerettet(pf)).length; }, liste(){ return [...alleBest].filter(pf => !gerettet(pf)); } };
++  HOER.ausgang.beiBestaetigung(e => { if (e && e.art === "wertung") alleBest.add(e.pfad); });   // gerettete Wertungen zählen nicht als Testwertungen
+   const vorher = await HOER.speicher.lies("selbsttest:ergebnis");
+-  E.phase = vorher && vorher.phase === "werten" && vorher.ok ? "pruefen" : "werten";
++  const rettTest = !!(HOER_KONFIG && HOER_KONFIG.selbsttestRettung);
++  E.phase = vorher && vorher.phase === "werten" && vorher.ok ? "pruefen" : vorher && vorher.phase === "saat" && vorher.ok ? "werten" : rettTest ? "saat" : "werten";
+   const vmSoll = !!(HOER_KONFIG && HOER_KONFIG.selbsttestVm);
+   const ende = async () => {
+     E.rot = (window.ROT_MELDUNGEN || []).map(x => x.text); E.storageOk = storageOk; E.speicherArt = HOER.speicher.art();
+@@ -13601,7 +13698,33 @@ async function selbsttest(){
+   };
+   try {
+     log("Phase " + E.phase + " · Speicher " + HOER.speicher.art() + " · storageOk " + storageOk);
+-    if (E.phase === "werten"){
++    if (E.phase === "saat"){   // alter Stand wie auf dem iPhone vom 15.12.2026: Wertungen über die Leiste, Strang unter 4 Wertungen
++      await warte(() => window.RETTUNG_ERGEBNIS || !RETTUNG, 30000, "erste Rettung gelaufen");
++      RETTUNG_SCHUTZ = true;   // ab hier überschreibt nichts mehr die Saat
++      const alt = Date.now() - 864e5, iso = new Date(alt).toISOString(), sz = i => ({ von: i * 3, bis: i * 3 + 2, art: "kette", zug: { variante: "v-selbsttest-rettung" } });
++      const st = { id: "RETTUNG-1", titel: "Selbsttest Rettung", ziele: [{ id: "r1" }], pos: { ziel: "r1", satz: 9 },
++        teile: { r1: { holo: { szenen: [sz(0), sz(1), sz(2), sz(3)], am: alt }, neutralSz: { 3: true } } },
++        holoPlus: { "r1#0": { gruende: ["klar"], am: iso } }, holoMaengel: { "r1#1": { gruende: ["unklar"], am: iso } }, holoVerpasst: { "r1#2": { am: iso } } };
++      const saat = JSON.stringify({ straenge: { [st.id]: st }, _am: alt });
++      if (!IDB){ const d = await idbOeffnen(); if (d){ IDB = d; idbOk = true; } }
++      if (!IDB) throw new Error("IndexedDB für die Saat nicht offen");
++      await idbTx("stand", "readwrite", os => os.put(saat, KEY));
++      localStorage.setItem(KEY, saat);
++      localStorage.setItem(KEY_IDS, JSON.stringify({ ids: [st.id], weg: {}, am: alt }));   // Strangliste passend zum alten Stand, wie auf dem Gerät vor dem Update
++      try { localStorage.removeItem(RETTUNG_LS); } catch(x){ /* Marke */ }
++      if (DATEI_FS) try { await DATEI_FS.deleteFile({ path: RETTUNG_ORDNER + "/fertig.json", directory: "DATA" }); } catch(x){ /* gab es nicht */ }
++      E.saat = { idb: (await idbTx("stand", "readonly", os => os.get(KEY))) === saat, ls: localStorage.getItem(KEY) === saat, marke: await rettungStatus() };
++      log("Saat: " + JSON.stringify(E.saat));
++      E.ok = E.saat.idb && E.saat.ls && !E.saat.marke && !E.fehler.length;
++      if (!E.ok) E.grund = "Saat nicht vollständig angelegt";
++    } else if (E.phase === "werten"){
++      if (rettTest){
++        const R = await warte(() => window.RETTUNG_ERGEBNIS, 60000, "Rettung beim Start");
++        E.rettung = R; log("Rettung: " + JSON.stringify(R));
++        if (!(R.n === 4 && R.m === 1 && R.gelegt === 4 && !R.fehler)) throw new Error("Rettung fand " + R.n + " Wertungen aus " + R.m + " Strängen (erwartet 4 aus 1)");
++        if (await rettungStatus() !== "fertig") throw new Error("Rettungs-Marke fehlt nach der Rettung");
++        if (vmSoll){ HOER.takt(true); await warte(async () => !(await HOER.ausgang.liste()).some(e => gerettet(e.pfad) || /^einstellungen\/rettung-/.test(e.pfad)), 90000, "gerettete Wertungen und Rettungsbericht von der VM bestätigt"); const rest = new Set((await HOER.ausgang.liste()).map(e => e.pfad)); E.rettungBestaetigt = R.pfade.filter(pf => !rest.has(pf)).length;   /* der Ausgang löscht erst nach Bestätigung der VM */ log("Rettung von der VM bestätigt: " + E.rettungBestaetigt); }
++      }
+       await warte(() => S.straenge[SID] && S.straenge[SID].teile, 240000, "Strang SELBSTTEST-1 von der VM geholt");
+       log("Strang geholt");
+       const st = S.straenge[SID], zid = Object.keys(st.teile)[0], p = st.teile[zid];
+@@ -13624,19 +13747,20 @@ async function selbsttest(){
+         await warte(() => strangWertungen(st) >= i + 1, 8000, "Wertung " + (i + 1) + " im Strang");
+       }
+       E.gewertet = strangWertungen(st); E.pos = st.pos;
+-      await warte(async () => (await HOER.ausgang.liste()).filter(e => e.art === "wertung").length + bestaetigt.size >= 4, 30000, "4 Szenen-Wertungen im Ausgang");
+-      E.ausgang = (await HOER.ausgang.liste()).filter(e => e.art === "wertung").map(e => e.pfad);
++      await warte(async () => (await HOER.ausgang.liste()).filter(e => e.art === "wertung" && !gerettet(e.pfad)).length + bestaetigt.size >= 4, 30000, "4 Szenen-Wertungen im Ausgang");
++      E.ausgang = (await HOER.ausgang.liste()).filter(e => e.art === "wertung" && !gerettet(e.pfad)).map(e => e.pfad);
+       log("Ausgang: " + (E.ausgang.length + bestaetigt.size) + " Szenen-Wertungen");
+       if (vmSoll){ HOER.takt(true); await warte(() => bestaetigt.size >= 4, 90000, "4 Szenen-Wertungen von der VM bestätigt"); }
+-      E.bestaetigt = [...bestaetigt];
++      E.bestaetigt = bestaetigt.liste();
+       E.ok = E.gewertet >= 4 && storageOk && !E.fehler.length;
+       if (!E.ok) E.grund = !storageOk ? "Speichern geht nicht" : E.fehler.length ? "Skriptfehler" : "zu wenige Wertungen";
+       save(true); await pause(2500);   // Stand und Datei sicher geschrieben, bevor die App beendet wird
+     } else {
+       const st = S.straenge[SID];
+       E.gewertet = st ? strangWertungen(st) : 0; E.pos = st && st.pos; E.vorherPos = vorher.pos;
+-      E.ok = !!st && E.gewertet >= 4 && !!st.pos && JSON.stringify(st.pos) === JSON.stringify(vorher.pos) && storageOk && !E.fehler.length;
+-      if (!E.ok) E.grund = !st ? "Strang nach dem Neustart weg" : E.gewertet < 4 ? "Wertungen nach dem Neustart weg (" + E.gewertet + ")" : !storageOk ? "Speichern geht nicht" : E.fehler.length ? "Skriptfehler" : "Hörstand nach dem Neustart anders";
++      E.rettungNochmal = !!RETTUNG;   // die Rettung läuft nur einmal je Gerät
++      E.ok = !!st && E.gewertet >= 4 && !!st.pos && JSON.stringify(st.pos) === JSON.stringify(vorher.pos) && storageOk && !E.fehler.length && !E.rettungNochmal;
++      if (!E.ok) E.grund = E.rettungNochmal ? "Rettung lief nach dem Neustart noch einmal" : !st ? "Strang nach dem Neustart weg" : E.gewertet < 4 ? "Wertungen nach dem Neustart weg (" + E.gewertet + ")" : !storageOk ? "Speichern geht nicht" : E.fehler.length ? "Skriptfehler" : "Hörstand nach dem Neustart anders";
+     }
+   } catch(e){ E.ok = false; E.grund = String((e && e.message) || e); }
+   await ende();
