@@ -7,6 +7,6 @@ Beyond the web version, the app plays all tones natively on the device, also wit
 How to test: tap "Start today's round" and answer ten puzzles. Info (i) shows the intro again ("How to play" → "Show the intro again"), statistics, language, haptics, legal notice, privacy policy and support.
 
 ---
-Kontakt für Rückfragen: Erik Werner, er_werner_re@gmx.de (Telefon trägst du in App Store Connect ein)
+Kontakt für Rückfragen: Erik Werner, er_werner_com@gmx.de (Telefon trägst du in App Store Connect ein)
 Anmeldedaten für Prüfer: nicht nötig, kein Konto.
 
